@@ -1,0 +1,11 @@
+[package]
+name = "deps-application"
+description = "Offline lockfile-exact dependency docs orchestration"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+shared-api-domain.workspace = true
+deps-domain.workspace = true

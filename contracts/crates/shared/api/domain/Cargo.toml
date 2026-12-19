@@ -1,0 +1,8 @@
+[package]
+name = "shared-api-domain"
+description = "Wire contract: JSON codec, error registry, language and symbol vocabularies, byte budgets and the MCP tool catalog"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]

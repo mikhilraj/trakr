@@ -1,0 +1,38 @@
+/*
+Module Title: Folder Application Services
+
+Module Description: The `services` module declares `fold_application_service`. It belongs to the
+folder module, which folds source files into token-budgeted outlines that an agent can expand back
+to the exact original text. It sits in the application layer, which orchestrates domain rules and
+ports into use cases without touching storage directly.
+
+Handlers Provided:
+- `fold_application_service` - the fold application service submodule
+
+Handler Naming:
+- `services` gathers the services items of the folder application crate under one path
+- `services` keeps each services item in its own file so every item has one home
+
+Service Dependencies:
+- `fold_application_service` - the fold application service submodule
+- `services` applies the same rule on every call, independent of call order
+- the folder module relies on `services` behaving exactly as described here
+
+Online-Only Handlers:
+- `services` gathers the services items of the folder application crate under one path
+- `services` keeps each services item in its own file so every item has one home
+
+Architecture Layer: Application layer
+Bounded Context: Folder context
+Team: Engine maintainers
+
+Created_on: 19th-Dec-2026
+Created_by: Rusty
+Updated_on: N/A
+Updated_by: N/A
+Reviewed_by: Tyler (Senior Domain Architect)
+Review_date: 19th-Dec-2026
+Domain_expert: Sonny (Domain Expert)
+Related_tickets: N/A
+*/
+pub mod services;

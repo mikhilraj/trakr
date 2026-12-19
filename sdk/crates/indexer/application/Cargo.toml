@@ -1,0 +1,14 @@
+[package]
+name = "indexer-application"
+description = "Incremental indexing and symbol search orchestration"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+shared-api-domain.workspace = true
+indexer-domain.workspace = true
+
+[dev-dependencies]
+indexer-infrastructure.workspace = true

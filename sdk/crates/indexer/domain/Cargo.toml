@@ -1,0 +1,10 @@
+[package]
+name = "indexer-domain"
+description = "Source files, symbols, references, ignore rules and the indexing ports"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+shared-api-domain.workspace = true

@@ -1,0 +1,81 @@
+[workspace]
+resolver = "2"
+members = [
+  "crates/bridge/application",
+  "crates/bridge/domain",
+  "crates/bridge/infrastructure",
+  "crates/bridge/presentation",
+  "crates/deps/application",
+  "crates/deps/domain",
+  "crates/deps/infrastructure",
+  "crates/folder/application",
+  "crates/folder/domain",
+  "crates/folder/infrastructure",
+  "crates/graph/application",
+  "crates/graph/domain",
+  "crates/graph/infrastructure",
+  "crates/indexer/application",
+  "crates/indexer/domain",
+  "crates/indexer/infrastructure",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+rust-version = "1.90"
+
+[workspace.dependencies]
+shared-api-domain = { path = "../contracts/crates/shared/api/domain" }
+indexer-domain = { path = "crates/indexer/domain" }
+indexer-application = { path = "crates/indexer/application" }
+indexer-infrastructure = { path = "crates/indexer/infrastructure" }
+graph-domain = { path = "crates/graph/domain" }
+graph-application = { path = "crates/graph/application" }
+graph-infrastructure = { path = "crates/graph/infrastructure" }
+folder-domain = { path = "crates/folder/domain" }
+folder-application = { path = "crates/folder/application" }
+folder-infrastructure = { path = "crates/folder/infrastructure" }
+deps-domain = { path = "crates/deps/domain" }
+deps-application = { path = "crates/deps/application" }
+deps-infrastructure = { path = "crates/deps/infrastructure" }
+bridge-domain = { path = "crates/bridge/domain" }
+bridge-application = { path = "crates/bridge/application" }
+bridge-infrastructure = { path = "crates/bridge/infrastructure" }
+bridge-presentation = { path = "crates/bridge/presentation" }
+tree-sitter = "0.27"
+tree-sitter-rust = "0.24"
+tree-sitter-typescript = "0.23"
+tree-sitter-python = "0.25"
+tree-sitter-kotlin-ng = "1.1"
+tree-sitter-swift = "0.7"
+rusqlite = { version = "0.43", features = ["bundled"] }
+
+# The composition root: the one binary that wires the infrastructure adapters to the
+# application services and hands them to the presentation layer.
+[package]
+name = "trakr"
+description = "Local-first code graph, reversible folding and offline dependency docs for coding agents"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "trakr"
+path = "src/main.rs"
+
+[dependencies]
+shared-api-domain.workspace = true
+indexer-application.workspace = true
+indexer-infrastructure.workspace = true
+graph-application.workspace = true
+graph-infrastructure.workspace = true
+folder-application.workspace = true
+folder-infrastructure.workspace = true
+deps-application.workspace = true
+deps-infrastructure.workspace = true
+bridge-domain.workspace = true
+bridge-application.workspace = true
+bridge-infrastructure.workspace = true
+bridge-presentation.workspace = true

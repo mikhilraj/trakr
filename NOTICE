@@ -1,0 +1,24 @@
+Trakr
+Copyright 2026 Rusty
+
+This product includes software developed as part of Trakr by Rusty,
+licensed under the Apache License, Version 2.0 (the "License").
+
+Multi-level Fork and Derivative Attribution (Apache License 2.0 §4(b), §4(c) & §4(d)):
+1. Any Derivative Work you distribute — a direct fork or any further
+downstream derivative — must include a readable copy of the attribution
+notices in this NOTICE file that pertain to it, in at least one of the
+places §4(d) allows: a NOTICE text file distributed as part of the
+Derivative Work, its Source form or documentation, or a display generated
+by it if and wherever such third-party notices normally appear. Notices
+that do not pertain to any part of the Derivative Work may be omitted.
+2. Any modified file must carry prominent notices stating that you changed
+the file (Apache License 2.0 §4(b)). In the Source form of any Derivative
+Work that you distribute, you must retain all copyright, patent,
+trademark, and attribution notices from the Source form of the Work,
+excluding those notices that do not pertain to any part of the Derivative
+Work (§4(c), which applies to the Source form of distributed Derivative
+Works).
+3. This NOTICE file is for informational purposes only and does not modify
+the License; the authoritative terms are the Apache License, Version 2.0
+(see LICENSE).

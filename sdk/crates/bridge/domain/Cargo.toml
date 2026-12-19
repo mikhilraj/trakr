@@ -1,0 +1,10 @@
+[package]
+name = "bridge-domain"
+description = "Spill pagination, agent host config merging and diagnostics vocabulary"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+shared-api-domain.workspace = true

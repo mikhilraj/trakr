@@ -1,0 +1,17 @@
+[package]
+name = "graph-infrastructure"
+description = "SQLite graph source and git diff adapter"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+shared-api-domain.workspace = true
+graph-domain.workspace = true
+indexer-infrastructure.workspace = true
+rusqlite.workspace = true
+
+[dev-dependencies]
+graph-application.workspace = true
+indexer-application.workspace = true

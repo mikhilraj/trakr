@@ -1,0 +1,10 @@
+[package]
+name = "folder-domain"
+description = "Fold planning, stub rendering and byte-exact splicing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+shared-api-domain.workspace = true

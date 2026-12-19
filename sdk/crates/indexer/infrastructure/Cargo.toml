@@ -1,0 +1,18 @@
+[package]
+name = "indexer-infrastructure"
+description = "Tree-sitter extraction, the gitignore-aware walker and the SQLite FTS5 index store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+shared-api-domain.workspace = true
+indexer-domain.workspace = true
+tree-sitter.workspace = true
+tree-sitter-rust.workspace = true
+tree-sitter-typescript.workspace = true
+tree-sitter-python.workspace = true
+tree-sitter-kotlin-ng.workspace = true
+tree-sitter-swift.workspace = true
+rusqlite.workspace = true

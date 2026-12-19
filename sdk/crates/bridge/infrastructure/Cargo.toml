@@ -1,0 +1,17 @@
+[package]
+name = "bridge-infrastructure"
+description = "SQLite FTS5 spill store, host config files and environment diagnostics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+shared-api-domain.workspace = true
+bridge-domain.workspace = true
+indexer-domain.workspace = true
+indexer-infrastructure.workspace = true
+rusqlite.workspace = true
+
+[dev-dependencies]
+bridge-application.workspace = true

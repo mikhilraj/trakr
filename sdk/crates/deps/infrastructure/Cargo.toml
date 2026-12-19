@@ -1,0 +1,16 @@
+[package]
+name = "deps-infrastructure"
+description = "Lockfile reads, local dependency source discovery and AST API extraction"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+shared-api-domain.workspace = true
+deps-domain.workspace = true
+indexer-domain.workspace = true
+indexer-infrastructure.workspace = true
+
+[dev-dependencies]
+deps-application.workspace = true

@@ -1,0 +1,10 @@
+[package]
+name = "deps-domain"
+description = "Lockfile parsing for five ecosystems and API item ranking"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+shared-api-domain.workspace = true

@@ -1,0 +1,10 @@
+[package]
+name = "graph-domain"
+description = "Symbol graph aggregate, Personalized PageRank, blast radius and unified-diff parsing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+shared-api-domain.workspace = true
