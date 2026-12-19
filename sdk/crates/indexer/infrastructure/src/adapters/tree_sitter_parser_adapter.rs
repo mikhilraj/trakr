@@ -25,8 +25,8 @@ and no inline literals, and depends only on the layers below its own.
 Integration Approach: `TreeSitterParserAdapter` has the integration approach expected of the indexer
 infrastructure layer and adds no special behaviour of its own.
 
-Performance Considerations: `TreeSitterParserAdapter` runs in constant time apart from the
-allocation of the value it returns.
+Performance Considerations: Building or reading a `TreeSitterParserAdapter` value costs no more than
+its fields; the cost of each method is stated on that method.
 
 Error Handling: `TreeSitterParserAdapter` itself has no failure mode; the operations that use it
 return `Result` values with the engine error codes.
@@ -68,8 +68,8 @@ impl TreeSitterParserAdapter {
     - `TreeSitterParserAdapter::new` performs no external operation; it works on values already in
       memory
 
-    Data Serialization: `TreeSitterParserAdapter::new` maps between the in-memory domain values and
-    their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `TreeSitterParserAdapter::new` derives its result from its inputs; it does
+    not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `TreeSitterParserAdapter::new` performs no runtime validation; typed inputs carry every
@@ -133,11 +133,12 @@ impl TreeSitterParserAdapter {
     - `TreeSitterParserAdapter::grammar` performs no external operation; it works on values already
       in memory
 
-    Data Serialization: `TreeSitterParserAdapter::grammar` maps between the in-memory domain values
-    and their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `TreeSitterParserAdapter::grammar` derives its result from its inputs; it
+    does not convert between a stored or wire form and domain values.
 
     Validation Steps:
-    - Check `path.ends_with(".tsx") =>` and take the early branch when it holds.
+    - Use the TSX grammar for TypeScript files whose path ends with `.tsx`, and the plain TypeScript
+      grammar otherwise.
 
     Side Effects:
     - `TreeSitterParserAdapter::grammar` performs no I/O and changes no shared state
@@ -152,8 +153,8 @@ impl TreeSitterParserAdapter {
     well-typed values; after a successful call the result satisfies the invariants of its type and
     the inputs are unchanged.
 
-    Performance: `TreeSitterParserAdapter::grammar` runs in constant time apart from the allocation
-    of the value it returns.
+    Performance: `TreeSitterParserAdapter::grammar` runs in time linear in the size of its inputs
+    and allocates only the values it returns.
 
     Thread Safety: `TreeSitterParserAdapter::grammar` is an associated function with no receiver and
     keeps no global or static mutable state, so concurrent calls with independent arguments are
@@ -211,8 +212,8 @@ impl SourceParser for TreeSitterParserAdapter {
     - `TreeSitterParserAdapter::parse` performs no external operation; it works on values already in
       memory
 
-    Data Serialization: `TreeSitterParserAdapter::parse` maps between the in-memory domain values
-    and their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `TreeSitterParserAdapter::parse` derives its result from its inputs; it does
+    not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `TreeSitterParserAdapter::parse` performs no runtime validation; typed inputs carry every
@@ -237,8 +238,8 @@ impl SourceParser for TreeSitterParserAdapter {
     well-typed values; after a successful call the result satisfies the invariants of its type and
     the inputs are unchanged.
 
-    Performance: `TreeSitterParserAdapter::parse` runs in constant time apart from the allocation of
-    the value it returns.
+    Performance: `TreeSitterParserAdapter::parse` runs in time linear in the size of its inputs and
+    allocates only the values it returns.
 
     Thread Safety: `TreeSitterParserAdapter::parse` takes `&self` and does not mutate shared state
     through it, so concurrent calls on a shared reference are as safe as the receiver type allows.
@@ -312,9 +313,9 @@ Parameters:
 - `language` - the language of type `Language`, taken by value
 - `path` - the path of type `&str`, borrowed for the duration of the call
 
-Transformation Logic: `is_test_path` maps between the in-memory domain values and their stored or
-wire form field by field, without losing information on a round trip. This keeps the behaviour of
-`is_test_path` explicit for every caller in the indexer module.
+Transformation Logic: `is_test_path` derives its result from its inputs; it does not convert between
+a stored or wire form and domain values. This keeps the behaviour of `is_test_path` explicit for
+every caller in the indexer module.
 
 Return Value: `bool`, true when the condition holds and false otherwise. The caller owns the
 returned value and may keep it after `is_test_path` ends.
@@ -330,7 +331,7 @@ is safe to call from several threads at once with independent arguments.
 
 Usage Context:
 - called by the indexer application services when a request needs is test path
-- used in tests to exercise is test path without the full engine
+- not referenced directly by any test
 
 Panics: None. `is_test_path` does not panic.
 
@@ -384,8 +385,8 @@ literals, and depends only on the layers below its own.
 Integration Approach: `Def` has the integration approach expected of the indexer infrastructure
 layer and adds no special behaviour of its own.
 
-Performance Considerations: `Def` runs in constant time apart from the allocation of the value it
-returns.
+Performance Considerations: Building or reading a `Def` value costs no more than its fields; the
+cost of each method is stated on that method.
 
 Error Handling: `Def` itself has no failure mode; the operations that use it return `Result` values
 with the engine error codes.
@@ -437,8 +438,8 @@ literals, and depends only on the layers below its own.
 Integration Approach: `Extractor` has the integration approach expected of the indexer
 infrastructure layer and adds no special behaviour of its own.
 
-Performance Considerations: `Extractor` runs in constant time apart from the allocation of the value
-it returns.
+Performance Considerations: Building or reading a `Extractor` value costs no more than its fields;
+the cost of each method is stated on that method.
 
 Error Handling: `Extractor` itself has no failure mode; the operations that use it return `Result`
 values with the engine error codes.
@@ -515,8 +516,8 @@ impl<'s> Extractor<'s> {
     External Operations:
     - `Extractor::text` performs no external operation; it works on values already in memory
 
-    Data Serialization: `Extractor::text` maps between the in-memory domain values and their stored
-    or wire form field by field, without losing information on a round trip.
+    Data Serialization: `Extractor::text` derives its result from its inputs; it does not convert
+    between a stored or wire form and domain values.
 
     Validation Steps:
     - `Extractor::text` performs no runtime validation; typed inputs carry every invariant
@@ -580,8 +581,8 @@ impl<'s> Extractor<'s> {
     External Operations:
     - `Extractor::field_text` performs no external operation; it works on values already in memory
 
-    Data Serialization: `Extractor::field_text` maps between the in-memory domain values and their
-    stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `Extractor::field_text` derives its result from its inputs; it does not
+    convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `Extractor::field_text` performs no runtime validation; typed inputs carry every invariant
@@ -647,8 +648,8 @@ impl<'s> Extractor<'s> {
     External Operations:
     - `Extractor::run` mutates the receiver in place
 
-    Data Serialization: `Extractor::run` maps between the in-memory domain values and their stored
-    or wire form field by field, without losing information on a round trip.
+    Data Serialization: `Extractor::run` derives its result from its inputs; it does not convert
+    between a stored or wire form and domain values.
 
     Validation Steps:
     - Check `let Some(def) = self.classify(node, scope)` and take the early branch when it holds.
@@ -729,8 +730,8 @@ impl<'s> Extractor<'s> {
     External Operations:
     - `Extractor::push_symbol` mutates the receiver in place
 
-    Data Serialization: `Extractor::push_symbol` maps between the in-memory domain values and their
-    stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `Extractor::push_symbol` derives its result from its inputs; it does not
+    convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `Extractor::push_symbol` performs no runtime validation; typed inputs carry every invariant
@@ -747,8 +748,8 @@ impl<'s> Extractor<'s> {
     values; after a successful call the result satisfies the invariants of its type and the inputs
     are unchanged.
 
-    Performance: `Extractor::push_symbol` runs in constant time apart from the allocation of the
-    value it returns.
+    Performance: `Extractor::push_symbol` runs in time linear in the size of its inputs and
+    allocates only the values it returns.
 
     Thread Safety: `Extractor::push_symbol` takes `&mut self`, so the borrow checker guarantees
     exclusive access to the receiver for the whole call and no data race is possible.
@@ -811,8 +812,8 @@ impl<'s> Extractor<'s> {
     External Operations:
     - `Extractor::parent_kind` performs no external operation; it works on values already in memory
 
-    Data Serialization: `Extractor::parent_kind` maps between the in-memory domain values and their
-    stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `Extractor::parent_kind` derives its result from its inputs; it does not
+    convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `Extractor::parent_kind` performs no runtime validation; typed inputs carry every invariant
@@ -875,8 +876,8 @@ impl<'s> Extractor<'s> {
     External Operations:
     - `Extractor::parent_name` performs no external operation; it works on values already in memory
 
-    Data Serialization: `Extractor::parent_name` maps between the in-memory domain values and their
-    stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `Extractor::parent_name` derives its result from its inputs; it does not
+    convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `Extractor::parent_name` performs no runtime validation; typed inputs carry every invariant
@@ -893,8 +894,8 @@ impl<'s> Extractor<'s> {
     values; after a successful call the result satisfies the invariants of its type and the inputs
     are unchanged.
 
-    Performance: `Extractor::parent_name` runs in constant time apart from the allocation of the
-    value it returns.
+    Performance: `Extractor::parent_name` runs in time linear in the size of its inputs and
+    allocates only the values it returns.
 
     Thread Safety: `Extractor::parent_name` takes `&self` and does not mutate shared state through
     it, so concurrent calls on a shared reference are as safe as the receiver type allows.
@@ -942,8 +943,8 @@ impl<'s> Extractor<'s> {
     - `Extractor::function_kind` performs no external operation; it works on values already in
       memory
 
-    Data Serialization: `Extractor::function_kind` maps between the in-memory domain values and
-    their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `Extractor::function_kind` derives its result from its inputs; it does not
+    convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `Extractor::function_kind` performs no runtime validation; typed inputs carry every invariant
@@ -960,8 +961,8 @@ impl<'s> Extractor<'s> {
     values; after a successful call the result satisfies the invariants of its type and the inputs
     are unchanged.
 
-    Performance: `Extractor::function_kind` runs in constant time apart from the allocation of the
-    value it returns.
+    Performance: `Extractor::function_kind` runs in time linear in the size of its inputs and
+    allocates only the values it returns.
 
     Thread Safety: `Extractor::function_kind` takes `&self` and does not mutate shared state through
     it, so concurrent calls on a shared reference are as safe as the receiver type allows.
@@ -1009,8 +1010,8 @@ impl<'s> Extractor<'s> {
     External Operations:
     - `Extractor::classify` performs no external operation; it works on values already in memory
 
-    Data Serialization: `Extractor::classify` maps between the in-memory domain values and their
-    stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `Extractor::classify` derives its result from its inputs; it does not
+    convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `Extractor::classify` performs no runtime validation; typed inputs carry every invariant
@@ -1027,8 +1028,8 @@ impl<'s> Extractor<'s> {
     after a successful call the result satisfies the invariants of its type and the inputs are
     unchanged.
 
-    Performance: `Extractor::classify` runs in constant time apart from the allocation of the value
-    it returns.
+    Performance: `Extractor::classify` runs in time linear in the size of its inputs and allocates
+    only the values it returns.
 
     Thread Safety: `Extractor::classify` takes `&self` and does not mutate shared state through it,
     so concurrent calls on a shared reference are as safe as the receiver type allows.
@@ -1080,8 +1081,8 @@ impl<'s> Extractor<'s> {
     External Operations:
     - `Extractor::def` performs no external operation; it works on values already in memory
 
-    Data Serialization: `Extractor::def` maps between the in-memory domain values and their stored
-    or wire form field by field, without losing information on a round trip.
+    Data Serialization: `Extractor::def` derives its result from its inputs; it does not convert
+    between a stored or wire form and domain values.
 
     Validation Steps:
     - `Extractor::def` performs no runtime validation; typed inputs carry every invariant
@@ -1157,8 +1158,8 @@ impl<'s> Extractor<'s> {
     - `Extractor::classify_rust` performs no external operation; it works on values already in
       memory
 
-    Data Serialization: `Extractor::classify_rust` maps between the in-memory domain values and
-    their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `Extractor::classify_rust` derives its result from its inputs; it does not
+    convert between a stored or wire form and domain values.
 
     Validation Steps:
     - Check `self.rust_has_test_attribute(node)` and take the early branch when it holds.
@@ -1257,8 +1258,8 @@ impl<'s> Extractor<'s> {
     - `Extractor::rust_has_test_attribute` performs no external operation; it works on values
       already in memory
 
-    Data Serialization: `Extractor::rust_has_test_attribute` maps between the in-memory domain
-    values and their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `Extractor::rust_has_test_attribute` derives its result from its inputs; it
+    does not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `Extractor::rust_has_test_attribute` performs no runtime validation; typed inputs carry every
@@ -1347,8 +1348,8 @@ impl<'s> Extractor<'s> {
     - `Extractor::classify_typescript` performs no external operation; it works on values already in
       memory
 
-    Data Serialization: `Extractor::classify_typescript` maps between the in-memory domain values
-    and their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `Extractor::classify_typescript` derives its result from its inputs; it does
+    not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `Extractor::classify_typescript` performs no runtime validation; typed inputs carry every
@@ -1478,8 +1479,8 @@ impl<'s> Extractor<'s> {
     External Operations:
     - `Extractor::test_call` performs no external operation; it works on values already in memory
 
-    Data Serialization: `Extractor::test_call` maps between the in-memory domain values and their
-    stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `Extractor::test_call` derives its result from its inputs; it does not
+    convert between a stored or wire form and domain values.
 
     Validation Steps:
     - Check `self.language != Language::TypeScript || node.kind() != "call_expression"` and take the
@@ -1500,8 +1501,8 @@ impl<'s> Extractor<'s> {
     after a successful call the result satisfies the invariants of its type and the inputs are
     unchanged.
 
-    Performance: `Extractor::test_call` runs in constant time apart from the allocation of the value
-    it returns.
+    Performance: `Extractor::test_call` runs in time linear in the size of its inputs and allocates
+    only the values it returns.
 
     Thread Safety: `Extractor::test_call` takes `&self` and does not mutate shared state through it,
     so concurrent calls on a shared reference are as safe as the receiver type allows.
@@ -1579,8 +1580,8 @@ impl<'s> Extractor<'s> {
     - `Extractor::classify_python` performs no external operation; it works on values already in
       memory
 
-    Data Serialization: `Extractor::classify_python` maps between the in-memory domain values and
-    their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `Extractor::classify_python` derives its result from its inputs; it does not
+    convert between a stored or wire form and domain values.
 
     Validation Steps:
     - Check `is_test` and take the early branch when it holds.
@@ -1597,8 +1598,8 @@ impl<'s> Extractor<'s> {
     values; after a successful call the result satisfies the invariants of its type and the inputs
     are unchanged.
 
-    Performance: `Extractor::classify_python` runs in constant time apart from the allocation of the
-    value it returns.
+    Performance: `Extractor::classify_python` runs in time linear in the size of its inputs and
+    allocates only the values it returns.
 
     Thread Safety: `Extractor::classify_python` takes `&self` and does not mutate shared state
     through it, so concurrent calls on a shared reference are as safe as the receiver type allows.
@@ -1686,8 +1687,8 @@ impl<'s> Extractor<'s> {
     - `Extractor::classify_kotlin` performs no external operation; it works on values already in
       memory
 
-    Data Serialization: `Extractor::classify_kotlin` maps between the in-memory domain values and
-    their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `Extractor::classify_kotlin` derives its result from its inputs; it does not
+    convert between a stored or wire form and domain values.
 
     Validation Steps:
     - Check `words.contains(&"interface")` and take the early branch when it holds.
@@ -1811,8 +1812,8 @@ impl<'s> Extractor<'s> {
     - `Extractor::classify_swift` performs no external operation; it works on values already in
       memory
 
-    Data Serialization: `Extractor::classify_swift` maps between the in-memory domain values and
-    their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `Extractor::classify_swift` derives its result from its inputs; it does not
+    convert between a stored or wire form and domain values.
 
     Validation Steps:
     - Check `is_test` and take the early branch when it holds.
@@ -1936,8 +1937,8 @@ impl<'s> Extractor<'s> {
     External Operations:
     - `Extractor::record_reference` mutates the receiver in place
 
-    Data Serialization: `Extractor::record_reference` maps between the in-memory domain values and
-    their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `Extractor::record_reference` derives its result from its inputs; it does
+    not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - Check `matches!(name.as_deref(), Some("it" | "test" | "describe"))` and take the early branch
@@ -2105,8 +2106,8 @@ impl<'s> Extractor<'s> {
     External Operations:
     - `Extractor::macro_argument_calls` mutates the receiver in place
 
-    Data Serialization: `Extractor::macro_argument_calls` maps between the in-memory domain values
-    and their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `Extractor::macro_argument_calls` derives its result from its inputs; it
+    does not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - Check `called` and take the early branch when it holds.
@@ -2207,8 +2208,8 @@ impl<'s> Extractor<'s> {
     External Operations:
     - `Extractor::push_ref` mutates the receiver in place
 
-    Data Serialization: `Extractor::push_ref` maps between the in-memory domain values and their
-    stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `Extractor::push_ref` derives its result from its inputs; it does not
+    convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `Extractor::push_ref` performs no runtime validation; typed inputs carry every invariant
@@ -2280,8 +2281,8 @@ impl<'s> Extractor<'s> {
     External Operations:
     - `Extractor::callee_name` performs no external operation; it works on values already in memory
 
-    Data Serialization: `Extractor::callee_name` maps between the in-memory domain values and their
-    stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `Extractor::callee_name` derives its result from its inputs; it does not
+    convert between a stored or wire form and domain values.
 
     Validation Steps:
     - Check `let Some(suffix) = node.child_by_field_name("suffix")` and take the early branch when
@@ -2299,8 +2300,8 @@ impl<'s> Extractor<'s> {
     values; after a successful call the result satisfies the invariants of its type and the inputs
     are unchanged.
 
-    Performance: `Extractor::callee_name` runs in constant time apart from the allocation of the
-    value it returns.
+    Performance: `Extractor::callee_name` runs in time linear in the size of its inputs and
+    allocates only the values it returns.
 
     Thread Safety: `Extractor::callee_name` takes `&self` and does not mutate shared state through
     it, so concurrent calls on a shared reference are as safe as the receiver type allows.
@@ -2378,8 +2379,8 @@ impl<'s> Extractor<'s> {
     External Operations:
     - `Extractor::signature` performs no external operation; it works on values already in memory
 
-    Data Serialization: `Extractor::signature` maps between the in-memory domain values and their
-    stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `Extractor::signature` derives its result from its inputs; it does not
+    convert between a stored or wire form and domain values.
 
     Validation Steps:
     - Check `body_of(head).is_none()` and take the early branch when it holds.
@@ -2469,8 +2470,8 @@ impl<'s> Extractor<'s> {
     External Operations:
     - `Extractor::doc_for` performs no external operation; it works on values already in memory
 
-    Data Serialization: `Extractor::doc_for` maps between the in-memory domain values and their
-    stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `Extractor::doc_for` derives its result from its inputs; it does not convert
+    between a stored or wire form and domain values.
 
     Validation Steps:
     - Check `self.language == Language::Python` and take the early branch when it holds.
@@ -2487,8 +2488,8 @@ impl<'s> Extractor<'s> {
     after a successful call the result satisfies the invariants of its type and the inputs are
     unchanged.
 
-    Performance: `Extractor::doc_for` runs in constant time apart from the allocation of the value
-    it returns.
+    Performance: `Extractor::doc_for` runs in time linear in the size of its inputs and allocates
+    only the values it returns.
 
     Thread Safety: `Extractor::doc_for` takes `&self` and does not mutate shared state through it,
     so concurrent calls on a shared reference are as safe as the receiver type allows.
@@ -2541,8 +2542,8 @@ impl<'s> Extractor<'s> {
     - `Extractor::python_docstring` performs no external operation; it works on values already in
       memory
 
-    Data Serialization: `Extractor::python_docstring` maps between the in-memory domain values and
-    their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `Extractor::python_docstring` derives its result from its inputs; it does
+    not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - Check `first.kind() != "expression_statement"` and take the early branch when it holds.
@@ -2559,8 +2560,8 @@ impl<'s> Extractor<'s> {
     values; after a successful call the result satisfies the invariants of its type and the inputs
     are unchanged.
 
-    Performance: `Extractor::python_docstring` runs in constant time apart from the allocation of
-    the value it returns.
+    Performance: `Extractor::python_docstring` runs in time linear in the size of its inputs and
+    allocates only the values it returns.
 
     Thread Safety: `Extractor::python_docstring` takes `&self` and does not mutate shared state
     through it, so concurrent calls on a shared reference are as safe as the receiver type allows.
@@ -2619,8 +2620,8 @@ impl<'s> Extractor<'s> {
     - `Extractor::leading_doc_comment` performs no external operation; it works on values already in
       memory
 
-    Data Serialization: `Extractor::leading_doc_comment` maps between the in-memory domain values
-    and their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `Extractor::leading_doc_comment` derives its result from its inputs; it does
+    not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - Check `!(is_comment || is_attribute) || sibling.end_position().row + 1 < expected_row` and
@@ -2715,9 +2716,9 @@ implements domain ports against SQLite, the filesystem, tree-sitter and git.
 Parameters:
 - `node` - the node of type `Node<'_>`, taken by value
 
-Transformation Logic: `body_of` maps between the in-memory domain values and their stored or wire
-form field by field, without losing information on a round trip. This keeps the behaviour of
-`body_of` explicit for every caller in the indexer module.
+Transformation Logic: `body_of` derives its result from its inputs; it does not convert between a
+stored or wire form and domain values. This keeps the behaviour of `body_of` explicit for every
+caller in the indexer module.
 
 Return Value: `Option<Node<'_>>`, which is `None` when there is nothing to return. The caller owns
 the returned value and may keep it after `body_of` ends.
@@ -2732,8 +2733,8 @@ Thread Safety: `body_of` is a free function that keeps no global or static mutab
 safe to call from several threads at once with independent arguments.
 
 Usage Context:
-- called by the indexer application services when a request needs body of
-- used in tests to exercise body of without the full engine
+- called by the adapter code in this file when it needs body of
+- not referenced directly by any test
 
 Panics: None. `body_of` does not panic.
 
@@ -2810,9 +2811,9 @@ Parameters:
 - `node` - the node of type `Node<'t>`, taken by value
 - `kind` - the kind of type `&str`, borrowed for the duration of the call
 
-Transformation Logic: `child_of_kind` maps between the in-memory domain values and their stored or
-wire form field by field, without losing information on a round trip. This keeps the behaviour of
-`child_of_kind` explicit for every caller in the indexer module.
+Transformation Logic: `child_of_kind` derives its result from its inputs; it does not convert
+between a stored or wire form and domain values. This keeps the behaviour of `child_of_kind`
+explicit for every caller in the indexer module.
 
 Return Value: `Option<Node<'t>>`, which is `None` when there is nothing to return. The caller owns
 the returned value and may keep it after `child_of_kind` ends.
@@ -2827,8 +2828,8 @@ Thread Safety: `child_of_kind` is a free function that keeps no global or static
 it is safe to call from several threads at once with independent arguments.
 
 Usage Context:
-- called by the indexer application services when a request needs child of kind
-- used in tests to exercise child of kind without the full engine
+- called by the adapter code in this file when it needs child of kind
+- not referenced directly by any test
 
 Panics: None. `child_of_kind` does not panic.
 
@@ -2860,9 +2861,9 @@ Parameters:
 - `node` - the node of type `Node<'_>`, taken by value
 - `kind` - the kind of type `&str`, borrowed for the duration of the call
 
-Transformation Logic: `has_child_kind` maps between the in-memory domain values and their stored or
-wire form field by field, without losing information on a round trip. This keeps the behaviour of
-`has_child_kind` explicit for every caller in the indexer module.
+Transformation Logic: `has_child_kind` derives its result from its inputs; it does not convert
+between a stored or wire form and domain values. This keeps the behaviour of `has_child_kind`
+explicit for every caller in the indexer module.
 
 Return Value: `bool`, true when the condition holds and false otherwise. The caller owns the
 returned value and may keep it after `has_child_kind` ends.
@@ -2877,8 +2878,8 @@ Thread Safety: `has_child_kind` is a free function that keeps no global or stati
 it is safe to call from several threads at once with independent arguments.
 
 Usage Context:
-- called by the indexer application services when a request needs has child kind
-- used in tests to exercise has child kind without the full engine
+- called by the adapter code in this file when it needs has child kind
+- not referenced directly by any test
 
 Panics: None. `has_child_kind` does not panic.
 
@@ -2911,9 +2912,9 @@ Parameters:
 - `kind` - the kind of type `&str`, borrowed for the duration of the call
 - `text` - the text of type `&str`, borrowed for the duration of the call
 
-Transformation Logic: `has_child_text` maps between the in-memory domain values and their stored or
-wire form field by field, without losing information on a round trip. This keeps the behaviour of
-`has_child_text` explicit for every caller in the indexer module.
+Transformation Logic: `has_child_text` derives its result from its inputs; it does not convert
+between a stored or wire form and domain values. This keeps the behaviour of `has_child_text`
+explicit for every caller in the indexer module.
 
 Return Value: `bool`, true when the condition holds and false otherwise. The caller owns the
 returned value and may keep it after `has_child_text` ends.
@@ -2928,8 +2929,8 @@ Thread Safety: `has_child_text` is a free function that keeps no global or stati
 it is safe to call from several threads at once with independent arguments.
 
 Usage Context:
-- called by the indexer application services when a request needs has child text
-- used in tests to exercise has child text without the full engine
+- called by the adapter code in this file when it needs has child text
+- not referenced directly by any test
 
 Panics: None. `has_child_text` does not panic.
 
@@ -2959,9 +2960,9 @@ implements domain ports against SQLite, the filesystem, tree-sitter and git.
 Parameters:
 - `text` - the text of type `&str`, borrowed for the duration of the call
 
-Transformation Logic: `unquote` maps between the in-memory domain values and their stored or wire
-form field by field, without losing information on a round trip. This keeps the behaviour of
-`unquote` explicit for every caller in the indexer module.
+Transformation Logic: `unquote` derives its result from its inputs; it does not convert between a
+stored or wire form and domain values. This keeps the behaviour of `unquote` explicit for every
+caller in the indexer module.
 
 Return Value: `String`, owned by the caller. The caller owns the returned value and may keep it
 after `unquote` ends. No partially built value is ever returned.
@@ -2976,8 +2977,8 @@ Thread Safety: `unquote` is a free function that keeps no global or static mutab
 safe to call from several threads at once with independent arguments.
 
 Usage Context:
-- called by the indexer application services when a request needs unquote
-- used in tests to exercise unquote without the full engine
+- called by the adapter code in this file when it needs unquote
+- not referenced directly by any test
 
 Panics: None. `unquote` does not panic.
 
@@ -3008,9 +3009,9 @@ git.
 Parameters:
 - `text` - the text of type `&str`, borrowed for the duration of the call
 
-Transformation Logic: `clean_block_comment` maps between the in-memory domain values and their
-stored or wire form field by field, without losing information on a round trip. This keeps the
-behaviour of `clean_block_comment` explicit for every caller in the indexer module.
+Transformation Logic: `clean_block_comment` derives its result from its inputs; it does not convert
+between a stored or wire form and domain values. This keeps the behaviour of `clean_block_comment`
+explicit for every caller in the indexer module.
 
 Return Value: `String`, owned by the caller. The caller owns the returned value and may keep it
 after `clean_block_comment` ends. No partially built value is ever returned.
@@ -3025,8 +3026,8 @@ Thread Safety: `clean_block_comment` is a free function that keeps no global or 
 state, so it is safe to call from several threads at once with independent arguments.
 
 Usage Context:
-- called by the indexer application services when a request needs clean block comment
-- used in tests to exercise clean block comment without the full engine
+- called by the adapter code in this file when it needs clean block comment
+- not referenced directly by any test
 
 Panics: None. `clean_block_comment` does not panic.
 
@@ -3062,9 +3063,9 @@ git.
 Parameters:
 - `text` - the text of type `&str`, borrowed for the duration of the call
 
-Transformation Logic: `clean_docstring` maps between the in-memory domain values and their stored or
-wire form field by field, without losing information on a round trip. This keeps the behaviour of
-`clean_docstring` explicit for every caller in the indexer module.
+Transformation Logic: `clean_docstring` derives its result from its inputs; it does not convert
+between a stored or wire form and domain values. This keeps the behaviour of `clean_docstring`
+explicit for every caller in the indexer module.
 
 Return Value: `String`, owned by the caller. The caller owns the returned value and may keep it
 after `clean_docstring` ends. No partially built value is ever returned.
@@ -3079,8 +3080,8 @@ Thread Safety: `clean_docstring` is a free function that keeps no global or stat
 it is safe to call from several threads at once with independent arguments.
 
 Usage Context:
-- called by the indexer application services when a request needs clean docstring
-- used in tests to exercise clean docstring without the full engine
+- called by the adapter code in this file when it needs clean docstring
+- not referenced directly by any test
 
 Panics: None. `clean_docstring` does not panic.
 
@@ -3121,9 +3122,9 @@ Parameters:
 - `text` - the text of type `String`, taken by value
 - `max` - the max of type `usize`, taken by value
 
-Transformation Logic: `truncate` maps between the in-memory domain values and their stored or wire
-form field by field, without losing information on a round trip. This keeps the behaviour of
-`truncate` explicit for every caller in the indexer module.
+Transformation Logic: `truncate` derives its result from its inputs; it does not convert between a
+stored or wire form and domain values. This keeps the behaviour of `truncate` explicit for every
+caller in the indexer module.
 
 Return Value: `String`, owned by the caller. The caller owns the returned value and may keep it
 after `truncate` ends. No partially built value is ever returned.
@@ -3138,8 +3139,8 @@ Thread Safety: `truncate` is a free function that keeps no global or static muta
 safe to call from several threads at once with independent arguments.
 
 Usage Context:
-- called by the indexer application services when a request needs truncate
-- used in tests to exercise truncate without the full engine
+- called by the adapter code in this file when it needs truncate
+- not referenced directly by any test
 
 Panics: None. `truncate` does not panic.
 

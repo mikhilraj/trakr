@@ -23,8 +23,8 @@ errors and no inline literals, and depends only on the layers below its own.
 Integration Approach: `EnvironmentDiagnosticsAdapter` has the integration approach expected of the
 bridge infrastructure layer and adds no special behaviour of its own.
 
-Performance Considerations: `EnvironmentDiagnosticsAdapter` runs in constant time apart from the
-allocation of the value it returns.
+Performance Considerations: Building or reading a `EnvironmentDiagnosticsAdapter` value costs no
+more than its fields; the cost of each method is stated on that method.
 
 Error Handling: `EnvironmentDiagnosticsAdapter` itself has no failure mode; the operations that use
 it return `Result` values with the engine error codes.
@@ -65,8 +65,8 @@ impl EnvironmentDiagnosticsAdapter {
     - `EnvironmentDiagnosticsAdapter::new` performs no external operation; it works on values
       already in memory
 
-    Data Serialization: `EnvironmentDiagnosticsAdapter::new` maps between the in-memory domain
-    values and their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `EnvironmentDiagnosticsAdapter::new` derives its result from its inputs; it
+    does not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `EnvironmentDiagnosticsAdapter::new` performs no runtime validation; typed inputs carry every
@@ -103,7 +103,8 @@ impl EnvironmentDiagnosticsAdapter {
 
     Returns: `EnvironmentDiagnosticsAdapter`, owned by the caller.
 
-    Generics: None. No generic parameters.
+    Generics: `root` is `impl Into<PathBuf>`, so each call is monomorphised for the concrete
+    argument type.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
     Created_on: 19th-Dec-2026
@@ -140,9 +141,9 @@ Parameters:
 - `required` - the required of type `bool`, taken by value
 - `detail` - the detail of type `impl Into<String>`, accepted generically through `impl Trait`
 
-Transformation Logic: `check` maps between the in-memory domain values and their stored or wire form
-field by field, without losing information on a round trip. This keeps the behaviour of `check`
-explicit for every caller in the bridge module.
+Transformation Logic: `check` derives its result from its inputs; it does not convert between a
+stored or wire form and domain values. This keeps the behaviour of `check` explicit for every caller
+in the bridge module.
 
 Return Value: `DiagnosticCheck`, owned by the caller. The caller owns the returned value and may
 keep it after `check` ends. No partially built value is ever returned.
@@ -157,12 +158,13 @@ Thread Safety: `check` is a free function that keeps no global or static mutable
 safe to call from several threads at once with independent arguments.
 
 Usage Context:
-- called by the bridge application services when a request needs check
+- called by the adapter code in this file when it needs check
 - used in tests to exercise check without the full engine
 
 Panics: None. `check` does not panic.
 
-Generics: None. No generic parameters.
+Generics: `detail` is `impl Into<String>`, so each call is monomorphised for the concrete argument
+type.
 Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
 Created_on: 19th-Dec-2026
@@ -190,17 +192,18 @@ impl Diagnostics for EnvironmentDiagnosticsAdapter {
     and the stdio MCP server. It sits in the infrastructure layer, which implements domain ports
     against SQLite, the filesystem, tree-sitter and git.
 
-    Algorithm: `EnvironmentDiagnosticsAdapter::run` reads its inputs, applies the bridge rules in a
-    fixed order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `EnvironmentDiagnosticsAdapter::run` starts child processes, reads files under the
+    root and queries the local SQLite index, so its result depends on that external state as well as
+    on its arguments.
 
     External Operations:
     - `EnvironmentDiagnosticsAdapter::run` reads or writes rows in the local SQLite index
     - `EnvironmentDiagnosticsAdapter::run` touches the filesystem under the workspace or cache root
-    - `EnvironmentDiagnosticsAdapter::run` spawns an external process and waits for it to finish
-    - `EnvironmentDiagnosticsAdapter::run` writes to an output stream supplied by the caller
+    - `EnvironmentDiagnosticsAdapter::run` spawns an external `git` process and captures its output
 
-    Data Serialization: `EnvironmentDiagnosticsAdapter::run` maps between the in-memory domain
-    values and their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `EnvironmentDiagnosticsAdapter::run` derives its result from its inputs and
+    the external state it reads; it does not convert between a stored or wire form and domain
+    values.
 
     Validation Steps:
     - Check `fts5` and take the early branch when it holds.
@@ -209,8 +212,7 @@ impl Diagnostics for EnvironmentDiagnosticsAdapter {
     Side Effects:
     - reads or writes rows in the local SQLite index
     - touches the filesystem under the workspace or cache root
-    - spawns an external process and waits for it to finish
-    - writes to an output stream supplied by the caller
+    - spawns an external `git` process and waits for it to finish
 
     Technical Errors:
     - `EnvironmentDiagnosticsAdapter::run` raises no technical error of its own; it never returns

@@ -593,8 +593,8 @@ impl SymbolGraph {
     values; after a successful call the result satisfies the invariants of its type and the inputs
     are unchanged.
 
-    Performance: `SymbolGraph::find_by_name` runs in constant time apart from the allocation of the
-    value it returns.
+    Performance: `SymbolGraph::find_by_name` runs in time linear in the size of its inputs and
+    allocates only the values it returns.
 
     Thread Safety: `SymbolGraph::find_by_name` takes `&self` and does not mutate shared state
     through it, so concurrent calls on a shared reference are as safe as the receiver type allows.
@@ -649,8 +649,8 @@ impl SymbolGraph {
     values; after a successful call the result satisfies the invariants of its type and the inputs
     are unchanged.
 
-    Performance: `SymbolGraph::nodes_in_file` runs in constant time apart from the allocation of the
-    value it returns.
+    Performance: `SymbolGraph::nodes_in_file` runs in time linear in the size of its inputs and
+    allocates only the values it returns.
 
     Thread Safety: `SymbolGraph::nodes_in_file` takes `&self` and does not mutate shared state
     through it, so concurrent calls on a shared reference are as safe as the receiver type allows.
@@ -986,7 +986,8 @@ impl SymbolGraph {
       requests give the same answer
 
     Validation Steps:
-    1. Check `parent.kind != SymbolKind::Module =>` and take the early branch when it holds.
+    1. Prefix the parent's name when the node has a parent that is not a module; otherwise return
+       the bare name.
 
     Side Effects: None. `SymbolGraph::qualified_name` is pure.
 
@@ -1036,32 +1037,37 @@ impl SymbolGraph {
 }
 
 /*
-Module Title: Graph Domain Tests
+Module Title: Unit Tests of `symbol_graph.rs`
 
-Module Description: The `tests` module holds `node`, `call`, `sample`,
+Module Description: The `tests` module holds the unit tests of `symbol_graph.rs`:
 `same_file_definitions_win_resolution`, `pagerank_sums_to_one_and_favors_hubs`,
-`personalization_shifts_rank_toward_focus`. It belongs to the graph module, which turns indexed
-definitions and references into a weighted symbol graph that powers the ranked repo map and change
-impact reports.
+`personalization_shifts_rank_toward_focus`, `reverse_reach_respects_depth`,
+`containment_edges_feed_rank_and_qualified_names`. It is compiled only under `cfg(test)`, so it is
+not part of the built library, and it reaches the private items of the file through `use super::*`.
+Following the [test_code] rule, the test functions inside it carry no item comments; their names say
+what they check. The tests build every value they need in memory, call the items under test directly
+and compare the results with assertions, so a failure points at the exact item and input that broke.
 
 Domain Responsibility:
-- `tests` gathers the tests items of the graph domain crate under one path
-- `tests` keeps each tests item in its own file so every item has one home
+- `same_file_definitions_win_resolution` - a unit test of `symbol_graph.rs`
+- `pagerank_sums_to_one_and_favors_hubs` - a unit test of `symbol_graph.rs`
+- `personalization_shifts_rank_toward_focus` - a unit test of `symbol_graph.rs`
+- `reverse_reach_respects_depth` - a unit test of `symbol_graph.rs`
+- `containment_edges_feed_rank_and_qualified_names` - a unit test of `symbol_graph.rs`
 
 Key Aggregates:
-- `node` - the node item
-- `call` - the call item
-- `sample` - the sample item
-- `same_file_definitions_win_resolution` - the same file definitions win resolution item
-- `pagerank_sums_to_one_and_favors_hubs` - the pagerank sums to one and favors hubs item
-- `personalization_shifts_rank_toward_focus` - the personalization shifts rank toward focus item
-- `reverse_reach_respects_depth` - the reverse reach respects depth item
-- `containment_edges_feed_rank_and_qualified_names` - the containment edges feed rank and qualified
-  names item
+- `same_file_definitions_win_resolution` - a unit test of `symbol_graph.rs`
+- `pagerank_sums_to_one_and_favors_hubs` - a unit test of `symbol_graph.rs`
+- `personalization_shifts_rank_toward_focus` - a unit test of `symbol_graph.rs`
+- `reverse_reach_respects_depth` - a unit test of `symbol_graph.rs`
+- `containment_edges_feed_rank_and_qualified_names` - a unit test of `symbol_graph.rs`
 
 Business Rules:
-- items under `tests` depend only on the layers below the domain layer
-- each file under `tests` holds one primary item named after the file
+- `same_file_definitions_win_resolution` - a unit test of `symbol_graph.rs`
+- `pagerank_sums_to_one_and_favors_hubs` - a unit test of `symbol_graph.rs`
+- `personalization_shifts_rank_toward_focus` - a unit test of `symbol_graph.rs`
+- `reverse_reach_respects_depth` - a unit test of `symbol_graph.rs`
+- `containment_edges_feed_rank_and_qualified_names` - a unit test of `symbol_graph.rs`
 
 Architecture Layer: Domain layer
 Bounded Context: Graph context
@@ -1080,41 +1086,6 @@ Related_tickets: N/A
 mod tests {
     use super::*;
 
-    /*
-    Purpose: Test `node` checks that node. It belongs to the graph module, which turns indexed
-    definitions and references into a weighted symbol graph that powers the ranked repo map and
-    change impact reports. It sits in the domain layer, which holds pure types and rules and
-    performs no I/O.
-
-    Business Rules Applied:
-    - `node` keeps the graph module rules in one place so every caller applies them the same way
-    - `node` stays deterministic for the same inputs so repeated agent requests give the same answer
-
-    Validation Steps: None. `node` relies on types that are already validated.
-
-    Domain Errors: None. `node` is infallible and returns no `Result`.
-
-    Parameters:
-    - `path` - the path of type `&str`, borrowed for the duration of the call
-    - `name` - the name of type `&str`, borrowed for the duration of the call
-    - `kind` - the kind of type `SymbolKind`, taken by value
-    - `parent` - the parent of type `Option<usize>`, taken by value
-
-    Returns: `GraphNode`, owned by the caller. The caller owns the returned value and may keep it
-    after `node` ends.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     fn node(path: &str, name: &str, kind: SymbolKind, parent: Option<usize>) -> GraphNode {
         GraphNode {
             path: path.into(),
@@ -1130,40 +1101,6 @@ mod tests {
         }
     }
 
-    /*
-    Purpose: Test `call` checks that call. It belongs to the graph module, which turns indexed
-    definitions and references into a weighted symbol graph that powers the ranked repo map and
-    change impact reports. It sits in the domain layer, which holds pure types and rules and
-    performs no I/O.
-
-    Business Rules Applied:
-    - `call` keeps the graph module rules in one place so every caller applies them the same way
-    - `call` stays deterministic for the same inputs so repeated agent requests give the same answer
-
-    Validation Steps: None. `call` relies on types that are already validated.
-
-    Domain Errors: None. `call` is infallible and returns no `Result`.
-
-    Parameters:
-    - `from` - the from of type `usize`, taken by value
-    - `path` - the path of type `&str`, borrowed for the duration of the call
-    - `name` - the name of type `&str`, borrowed for the duration of the call
-
-    Returns: `RawReference`, owned by the caller. The caller owns the returned value and may keep it
-    after `call` ends.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     fn call(from: usize, path: &str, name: &str) -> RawReference {
         RawReference {
             from: Some(from),
@@ -1173,37 +1110,6 @@ mod tests {
         }
     }
 
-    /*
-    Purpose: 0 main -> 1 parse -> 2 lex ; 3 util -> 2 lex ; 4 test -> 1 parse ; 5 other.rs:lex. It
-    belongs to the graph module, which turns indexed definitions and references into a weighted
-    symbol graph that powers the ranked repo map and change impact reports.
-
-    Business Rules Applied:
-    - `sample` keeps the graph module rules in one place so every caller applies them the same way
-    - `sample` stays deterministic for the same inputs so repeated agent requests give the same
-      answer
-
-    Validation Steps: None. `sample` relies on types that are already validated.
-
-    Domain Errors: None. `sample` is infallible and returns no `Result`.
-
-    Parameters: None. `sample` takes no arguments.
-
-    Returns: `SymbolGraph`, owned by the caller. The caller owns the returned value and may keep it
-    after `sample` ends.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     fn sample() -> SymbolGraph {
         SymbolGraph::build(
             vec![
@@ -1224,41 +1130,6 @@ mod tests {
         )
     }
 
-    /*
-    Purpose: Test `same_file_definitions_win_resolution` checks that same file definitions win
-    resolution. It belongs to the graph module, which turns indexed definitions and references into
-    a weighted symbol graph that powers the ranked repo map and change impact reports. It sits in
-    the domain layer, which holds pure types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `same_file_definitions_win_resolution` keeps the graph module rules in one place so every
-      caller applies them the same way
-    - `same_file_definitions_win_resolution` stays deterministic for the same inputs so repeated
-      agent requests give the same answer
-
-    Validation Steps: None. `same_file_definitions_win_resolution` relies on types that are already
-    validated.
-
-    Domain Errors: None. `same_file_definitions_win_resolution` is infallible and returns no
-    `Result`.
-
-    Parameters: None. `same_file_definitions_win_resolution` takes no arguments.
-
-    Returns: None. `same_file_definitions_win_resolution` returns unit and reports its outcome
-    through its side effects.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn same_file_definitions_win_resolution() {
         let g = sample();
@@ -1268,41 +1139,6 @@ mod tests {
         assert_eq!(g.callers_of(2), &[1, 3]);
     }
 
-    /*
-    Purpose: Test `pagerank_sums_to_one_and_favors_hubs` checks that pagerank sums to one and favors
-    hubs. It belongs to the graph module, which turns indexed definitions and references into a
-    weighted symbol graph that powers the ranked repo map and change impact reports. It sits in the
-    domain layer, which holds pure types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `pagerank_sums_to_one_and_favors_hubs` keeps the graph module rules in one place so every
-      caller applies them the same way
-    - `pagerank_sums_to_one_and_favors_hubs` stays deterministic for the same inputs so repeated
-      agent requests give the same answer
-
-    Validation Steps: None. `pagerank_sums_to_one_and_favors_hubs` relies on types that are already
-    validated.
-
-    Domain Errors: None. `pagerank_sums_to_one_and_favors_hubs` is infallible and returns no
-    `Result`.
-
-    Parameters: None. `pagerank_sums_to_one_and_favors_hubs` takes no arguments.
-
-    Returns: None. `pagerank_sums_to_one_and_favors_hubs` returns unit and reports its outcome
-    through its side effects.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn pagerank_sums_to_one_and_favors_hubs() {
         let g = sample();
@@ -1313,41 +1149,6 @@ mod tests {
         assert!(rank[1] > rank[3]);
     }
 
-    /*
-    Purpose: Test `personalization_shifts_rank_toward_focus` checks that personalization shifts rank
-    toward focus. It belongs to the graph module, which turns indexed definitions and references
-    into a weighted symbol graph that powers the ranked repo map and change impact reports. It sits
-    in the domain layer, which holds pure types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `personalization_shifts_rank_toward_focus` keeps the graph module rules in one place so every
-      caller applies them the same way
-    - `personalization_shifts_rank_toward_focus` stays deterministic for the same inputs so repeated
-      agent requests give the same answer
-
-    Validation Steps: None. `personalization_shifts_rank_toward_focus` relies on types that are
-    already validated.
-
-    Domain Errors: None. `personalization_shifts_rank_toward_focus` is infallible and returns no
-    `Result`.
-
-    Parameters: None. `personalization_shifts_rank_toward_focus` takes no arguments.
-
-    Returns: None. `personalization_shifts_rank_toward_focus` returns unit and reports its outcome
-    through its side effects.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn personalization_shifts_rank_toward_focus() {
         let g = sample();
@@ -1359,40 +1160,6 @@ mod tests {
         assert!(personalized[5] > plain[5], "util's callee gains rank");
     }
 
-    /*
-    Purpose: Test `reverse_reach_respects_depth` checks that reverse reach respects depth. It
-    belongs to the graph module, which turns indexed definitions and references into a weighted
-    symbol graph that powers the ranked repo map and change impact reports. It sits in the domain
-    layer, which holds pure types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `reverse_reach_respects_depth` keeps the graph module rules in one place so every caller
-      applies them the same way
-    - `reverse_reach_respects_depth` stays deterministic for the same inputs so repeated agent
-      requests give the same answer
-
-    Validation Steps: None. `reverse_reach_respects_depth` relies on types that are already
-    validated.
-
-    Domain Errors: None. `reverse_reach_respects_depth` is infallible and returns no `Result`.
-
-    Parameters: None. `reverse_reach_respects_depth` takes no arguments.
-
-    Returns: None. `reverse_reach_respects_depth` returns unit and reports its outcome through its
-    side effects.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn reverse_reach_respects_depth() {
         let g = sample();
@@ -1404,41 +1171,6 @@ mod tests {
         assert_eq!(reach, vec![(0, 2), (1, 1), (3, 1), (4, 2)]);
     }
 
-    /*
-    Purpose: Test `containment_edges_feed_rank_and_qualified_names` checks that containment edges
-    feed rank and qualified names. It belongs to the graph module, which turns indexed definitions
-    and references into a weighted symbol graph that powers the ranked repo map and change impact
-    reports. It sits in the domain layer, which holds pure types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `containment_edges_feed_rank_and_qualified_names` keeps the graph module rules in one place so
-      every caller applies them the same way
-    - `containment_edges_feed_rank_and_qualified_names` stays deterministic for the same inputs so
-      repeated agent requests give the same answer
-
-    Validation Steps: None. `containment_edges_feed_rank_and_qualified_names` relies on types that
-    are already validated.
-
-    Domain Errors: None. `containment_edges_feed_rank_and_qualified_names` is infallible and returns
-    no `Result`.
-
-    Parameters: None. `containment_edges_feed_rank_and_qualified_names` takes no arguments.
-
-    Returns: None. `containment_edges_feed_rank_and_qualified_names` returns unit and reports its
-    outcome through its side effects.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn containment_edges_feed_rank_and_qualified_names() {
         let g = SymbolGraph::build(

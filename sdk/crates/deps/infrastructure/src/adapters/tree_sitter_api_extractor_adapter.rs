@@ -27,8 +27,8 @@ errors and no inline literals, and depends only on the layers below its own.
 Integration Approach: `TreeSitterApiExtractorAdapter` has the integration approach expected of the
 deps infrastructure layer and adds no special behaviour of its own.
 
-Performance Considerations: `TreeSitterApiExtractorAdapter` runs in constant time apart from the
-allocation of the value it returns.
+Performance Considerations: Building or reading a `TreeSitterApiExtractorAdapter` value costs no
+more than its fields; the cost of each method is stated on that method.
 
 Error Handling: `TreeSitterApiExtractorAdapter` itself has no failure mode; the operations that use
 it return `Result` values with the engine error codes.
@@ -70,8 +70,8 @@ impl TreeSitterApiExtractorAdapter {
     - `TreeSitterApiExtractorAdapter::new` performs no external operation; it works on values
       already in memory
 
-    Data Serialization: `TreeSitterApiExtractorAdapter::new` maps between the in-memory domain
-    values and their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `TreeSitterApiExtractorAdapter::new` derives its result from its inputs; it
+    does not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `TreeSitterApiExtractorAdapter::new` performs no runtime validation; typed inputs carry every
@@ -132,15 +132,16 @@ impl ApiExtractor for TreeSitterApiExtractorAdapter {
     sits in the infrastructure layer, which implements domain ports against SQLite, the filesystem,
     tree-sitter and git.
 
-    Algorithm: `TreeSitterApiExtractorAdapter::extract` reads its inputs, applies the deps rules in
-    a fixed order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `TreeSitterApiExtractorAdapter::extract` reads the package's source files, so its
+    result depends on that external state as well as on its arguments.
 
     External Operations:
     - `TreeSitterApiExtractorAdapter::extract` touches the filesystem under the workspace or cache
       root
 
-    Data Serialization: `TreeSitterApiExtractorAdapter::extract` maps between the in-memory domain
-    values and their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `TreeSitterApiExtractorAdapter::extract` derives its result from its inputs
+    and the external state it reads; it does not convert between a stored or wire form and domain
+    values.
 
     Validation Steps:
     - Check `!symbol.is_public || symbol.is_test || symbol.kind == SymbolKind::Test` and take the

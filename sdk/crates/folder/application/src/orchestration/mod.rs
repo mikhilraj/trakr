@@ -2,9 +2,9 @@
 Module Title: Folder Application Services
 
 Module Description: The `services` module declares `fold_application_service`. It belongs to the
-folder module, which folds source files into token-budgeted outlines that an agent can expand back
-to the exact original text. It sits in the application layer, which orchestrates domain rules and
-ports into use cases without touching storage directly.
+folder module, which folds source files into byte-budgeted outlines that an agent can expand back to
+the exact original text. It sits in the application layer, which orchestrates domain rules and ports
+into use cases without touching storage directly.
 
 Handlers Provided:
 - `fold_application_service` - the fold application service submodule

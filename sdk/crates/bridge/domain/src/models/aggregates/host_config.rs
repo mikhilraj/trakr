@@ -88,7 +88,7 @@ Business Rules Applied:
   answer
 
 Validation Steps:
-1. Check `(c as u32) < 0x20 => out.push_str(&format!("\\u` and take the early branch when it holds.
+1. Escape every control character below U+0020 that has no short escape as `\uXXXX`.
 
 Domain Errors: None. `toml_string` is infallible and returns no `Result`.
 
@@ -204,27 +204,27 @@ pub fn merge_codex_toml(existing: Option<&str>, launch: &ServerLaunch) -> String
 }
 
 /*
-Module Title: Bridge Domain Tests
+Module Title: Unit Tests of `host_config.rs`
 
-Module Description: The `tests` module holds `launch`,
+Module Description: The `tests` module holds the unit tests of `host_config.rs`:
 `json_merge_preserves_other_servers_and_is_idempotent`, `toml_merge_appends_then_replaces_in_place`.
-It belongs to the bridge module, which exposes the engine to coding agents through the command-line
-interface and the stdio MCP server. It sits in the domain layer, which holds pure types and rules
-and performs no I/O.
+It is compiled only under `cfg(test)`, so it is not part of the built library, and it reaches the
+private items of the file through `use super::*`. Following the [test_code] rule, the test functions
+inside it carry no item comments; their names say what they check. The tests build every value they
+need in memory, call the items under test directly and compare the results with assertions, so a
+failure points at the exact item and input that broke.
 
 Domain Responsibility:
-- `tests` gathers the tests items of the bridge domain crate under one path
-- `tests` keeps each tests item in its own file so every item has one home
+- `json_merge_preserves_other_servers_and_is_idempotent` - a unit test of `host_config.rs`
+- `toml_merge_appends_then_replaces_in_place` - a unit test of `host_config.rs`
 
 Key Aggregates:
-- `launch` - the launch item
-- `json_merge_preserves_other_servers_and_is_idempotent` - the json merge preserves other servers
-  and is idempotent item
-- `toml_merge_appends_then_replaces_in_place` - the toml merge appends then replaces in place item
+- `json_merge_preserves_other_servers_and_is_idempotent` - a unit test of `host_config.rs`
+- `toml_merge_appends_then_replaces_in_place` - a unit test of `host_config.rs`
 
 Business Rules:
-- items under `tests` depend only on the layers below the domain layer
-- each file under `tests` holds one primary item named after the file
+- `json_merge_preserves_other_servers_and_is_idempotent` - a unit test of `host_config.rs`
+- `toml_merge_appends_then_replaces_in_place` - a unit test of `host_config.rs`
 
 Architecture Layer: Domain layer
 Bounded Context: Bridge context
@@ -243,37 +243,6 @@ Related_tickets: N/A
 mod tests {
     use super::*;
 
-    /*
-    Purpose: Test `launch` checks that launch. It belongs to the bridge module, which exposes the
-    engine to coding agents through the command-line interface and the stdio MCP server. It sits in
-    the domain layer, which holds pure types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `launch` keeps the bridge module rules in one place so every caller applies them the same way
-    - `launch` stays deterministic for the same inputs so repeated agent requests give the same
-      answer
-
-    Validation Steps: None. `launch` relies on types that are already validated.
-
-    Domain Errors: None. `launch` is infallible and returns no `Result`.
-
-    Parameters: None. `launch` takes no arguments.
-
-    Returns: `ServerLaunch`, owned by the caller. The caller owns the returned value and may keep it
-    after `launch` ends.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     fn launch() -> ServerLaunch {
         ServerLaunch {
             name: "engine".into(),
@@ -282,41 +251,6 @@ mod tests {
         }
     }
 
-    /*
-    Purpose: Test `json_merge_preserves_other_servers_and_is_idempotent` checks that json merge
-    preserves other servers and is idempotent. It belongs to the bridge module, which exposes the
-    engine to coding agents through the command-line interface and the stdio MCP server. It sits in
-    the domain layer, which holds pure types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `json_merge_preserves_other_servers_and_is_idempotent` keeps the bridge module rules in one
-      place so every caller applies them the same way
-    - `json_merge_preserves_other_servers_and_is_idempotent` stays deterministic for the same inputs
-      so repeated agent requests give the same answer
-
-    Validation Steps: None. `json_merge_preserves_other_servers_and_is_idempotent` relies on types
-    that are already validated.
-
-    Domain Errors: None. `json_merge_preserves_other_servers_and_is_idempotent` is infallible and
-    returns no `Result`.
-
-    Parameters: None. `json_merge_preserves_other_servers_and_is_idempotent` takes no arguments.
-
-    Returns: None. `json_merge_preserves_other_servers_and_is_idempotent` returns unit and reports
-    its outcome through its side effects.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn json_merge_preserves_other_servers_and_is_idempotent() {
         let existing = r#"{"mcpServers":{"other":{"command":"o"}},"theme":"dark"}"#;
@@ -335,41 +269,6 @@ mod tests {
         );
     }
 
-    /*
-    Purpose: Test `toml_merge_appends_then_replaces_in_place` checks that toml merge appends then
-    replaces in place. It belongs to the bridge module, which exposes the engine to coding agents
-    through the command-line interface and the stdio MCP server. It sits in the domain layer, which
-    holds pure types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `toml_merge_appends_then_replaces_in_place` keeps the bridge module rules in one place so
-      every caller applies them the same way
-    - `toml_merge_appends_then_replaces_in_place` stays deterministic for the same inputs so
-      repeated agent requests give the same answer
-
-    Validation Steps: None. `toml_merge_appends_then_replaces_in_place` relies on types that are
-    already validated.
-
-    Domain Errors: None. `toml_merge_appends_then_replaces_in_place` is infallible and returns no
-    `Result`.
-
-    Parameters: None. `toml_merge_appends_then_replaces_in_place` takes no arguments.
-
-    Returns: None. `toml_merge_appends_then_replaces_in_place` returns unit and reports its outcome
-    through its side effects.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn toml_merge_appends_then_replaces_in_place() {
         let existing = "model = \"x\"\n\n[mcp_servers.other]\ncommand = \"o\"\n";

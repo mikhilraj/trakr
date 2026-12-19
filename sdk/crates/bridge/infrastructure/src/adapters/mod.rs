@@ -20,14 +20,14 @@ Contents:
 - `EnvironmentDiagnosticsAdapter` - the environment diagnostics adapter item
 - `new` - the new item
 
-Performance Considerations: `environment_diagnostics_adapter` runs in constant time apart from the
-allocation of the value it returns.
+Performance Considerations: The cost of each item in `environment_diagnostics_adapter` is stated on
+that item.
 
 Error Handling: `environment_diagnostics_adapter` itself has no failure mode; the operations that
 use it return `Result` values with the engine error codes.
 
-Serialization Strategy: `environment_diagnostics_adapter` maps between the in-memory domain values
-and their stored or wire form field by field, without losing information on a round trip.
+Serialization Strategy: `environment_diagnostics_adapter` derives its result from its inputs; it
+does not convert between a stored or wire form and domain values.
 
 Authentication & Security: `environment_diagnostics_adapter` works on local workspace data only,
 sends nothing over the network and stores no secrets.
@@ -75,14 +75,14 @@ Contents:
 - `FsHostConfigAdapter` - the fs host config adapter item
 - `new` - the new item
 
-Performance Considerations: `fs_host_config_adapter` runs in constant time apart from the allocation
-of the value it returns.
+Performance Considerations: The cost of each item in `fs_host_config_adapter` is stated on that
+item.
 
 Error Handling: `fs_host_config_adapter` itself has no failure mode; the operations that use it
 return `Result` values with the engine error codes.
 
-Serialization Strategy: `fs_host_config_adapter` maps between the in-memory domain values and their
-stored or wire form field by field, without losing information on a round trip.
+Serialization Strategy: `fs_host_config_adapter` derives its result from its inputs; it does not
+convert between a stored or wire form and domain values.
 
 Authentication & Security: `fs_host_config_adapter` works on local workspace data only, sends
 nothing over the network and stores no secrets.

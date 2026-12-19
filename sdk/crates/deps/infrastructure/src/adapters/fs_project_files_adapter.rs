@@ -22,8 +22,8 @@ and no inline literals, and depends only on the layers below its own.
 Integration Approach: `FsProjectFilesAdapter` has the integration approach expected of the deps
 infrastructure layer and adds no special behaviour of its own.
 
-Performance Considerations: `FsProjectFilesAdapter` runs in constant time apart from the allocation
-of the value it returns.
+Performance Considerations: Building or reading a `FsProjectFilesAdapter` value costs no more than
+its fields; the cost of each method is stated on that method.
 
 Error Handling: `FsProjectFilesAdapter` itself has no failure mode; the operations that use it
 return `Result` values with the engine error codes.
@@ -64,8 +64,8 @@ impl FsProjectFilesAdapter {
     - `FsProjectFilesAdapter::new` performs no external operation; it works on values already in
       memory
 
-    Data Serialization: `FsProjectFilesAdapter::new` maps between the in-memory domain values and
-    their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `FsProjectFilesAdapter::new` derives its result from its inputs; it does not
+    convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `FsProjectFilesAdapter::new` performs no runtime validation; typed inputs carry every
@@ -100,7 +100,8 @@ impl FsProjectFilesAdapter {
 
     Returns: `FsProjectFilesAdapter`, owned by the caller.
 
-    Generics: None. No generic parameters.
+    Generics: `root` is `impl Into<PathBuf>`, so each call is monomorphised for the concrete
+    argument type.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
     Created_on: 19th-Dec-2026
@@ -124,14 +125,15 @@ impl ProjectFiles for FsProjectFilesAdapter {
     local package caches without network access. It sits in the infrastructure layer, which
     implements domain ports against SQLite, the filesystem, tree-sitter and git.
 
-    Algorithm: `FsProjectFilesAdapter::read_text` reads its inputs, applies the deps rules in a
-    fixed order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `FsProjectFilesAdapter::read_text` reads a file under the repository root, so its
+    result depends on that external state as well as on its arguments.
 
     External Operations:
     - `FsProjectFilesAdapter::read_text` touches the filesystem under the workspace or cache root
 
-    Data Serialization: `FsProjectFilesAdapter::read_text` maps between the in-memory domain values
-    and their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `FsProjectFilesAdapter::read_text` derives its result from its inputs and
+    the external state it reads; it does not convert between a stored or wire form and domain
+    values.
 
     Validation Steps:
     - `FsProjectFilesAdapter::read_text` performs no runtime validation; typed inputs carry every

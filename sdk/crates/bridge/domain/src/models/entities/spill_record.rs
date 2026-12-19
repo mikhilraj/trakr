@@ -88,8 +88,8 @@ impl SpillRecord {
     after a successful call the result satisfies the invariants of its type and the inputs are
     unchanged.
 
-    Performance: `SpillRecord::new` runs in constant time apart from the allocation of the value it
-    returns.
+    Performance: `SpillRecord::new` runs in time linear in the size of its inputs and allocates only
+    the values it returns.
 
     Thread Safety: `SpillRecord::new` is an associated function with no receiver and keeps no global
     or static mutable state, so concurrent calls with independent arguments are safe.
@@ -245,25 +245,27 @@ pub fn summarize(text: &str, max_bytes: usize) -> String {
 }
 
 /*
-Module Title: Bridge Domain Tests
+Module Title: Unit Tests of `spill_record.rs`
 
-Module Description: The `tests` module holds `pages_reassemble_exactly_and_respect_size`. It belongs
-to the bridge module, which exposes the engine to coding agents through the command-line interface
-and the stdio MCP server. It sits in the domain layer, which holds pure types and rules and performs
-no I/O.
+Module Description: The `tests` module holds the unit tests of `spill_record.rs`:
+`pages_reassemble_exactly_and_respect_size`. It is compiled only under `cfg(test)`, so it is not
+part of the built library, and it reaches the private items of the file through `use super::*`.
+Following the [test_code] rule, the test functions inside it carry no item comments; their names say
+what they check. The tests build every value they need in memory, call the items under test directly
+and compare the results with assertions, so a failure points at the exact item and input that broke.
 
 Domain Responsibility:
-- `tests` gathers the tests items of the bridge domain crate under one path
-- `tests` keeps each tests item in its own file so every item has one home
+- `pages_reassemble_exactly_and_respect_size` - a unit test of `spill_record.rs`
 
 Key Entities:
-- `pages_reassemble_exactly_and_respect_size` - the pages reassemble exactly and respect size item
+- `pages_reassemble_exactly_and_respect_size` - a unit test of `spill_record.rs`
 
-Belongs To Aggregate: The tests aggregate
+Belongs To Aggregate: Not applicable: `tests` only holds `#[test]` functions that `cargo test` runs;
+it is excluded from release builds and defines no belongs to aggregate of its own; the items it
+exercises document theirs on their own declarations in this file.
 
 Business Rules:
-- items under `tests` depend only on the layers below the domain layer
-- each file under `tests` holds one primary item named after the file
+- `pages_reassemble_exactly_and_respect_size` - a unit test of `spill_record.rs`
 
 Architecture Layer: Domain layer
 Bounded Context: Bridge context
@@ -282,45 +284,6 @@ Related_tickets: N/A
 mod tests {
     use super::*;
 
-    /*
-    Purpose: Test `pages_reassemble_exactly_and_respect_size` checks that pages reassemble exactly
-    and respect size. It belongs to the bridge module, which exposes the engine to coding agents
-    through the command-line interface and the stdio MCP server. It sits in the domain layer, which
-    holds pure types and rules and performs no I/O.
-
-    Algorithm: `pages_reassemble_exactly_and_respect_size` reads its inputs, applies the bridge
-    rules in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs.
-
-    Business Rules Applied:
-    - `pages_reassemble_exactly_and_respect_size` keeps the bridge module rules in one place so
-      every caller applies them the same way
-    - `pages_reassemble_exactly_and_respect_size` stays deterministic for the same inputs so
-      repeated agent requests give the same answer
-
-    Validation Steps: None. `pages_reassemble_exactly_and_respect_size` relies on types that are
-    already validated.
-
-    Domain Errors: None. `pages_reassemble_exactly_and_respect_size` is infallible and returns no
-    `Result`.
-
-    Parameters: None. `pages_reassemble_exactly_and_respect_size` takes no arguments.
-
-    Returns: None. `pages_reassemble_exactly_and_respect_size` returns unit and reports its outcome
-    through its side effects.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn pages_reassemble_exactly_and_respect_size() {
         let text: String = (0..500).map(|i| format!("line {i} ünïcode\n")).collect();

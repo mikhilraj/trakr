@@ -1,9 +1,9 @@
 /*
 Purpose: The `ast_fold_region_adapter` module holds `AstFoldRegionAdapter`, `new`. It belongs to the
-folder module, which folds source files into token-budgeted outlines that an agent can expand back
-to the exact original text. It sits in the infrastructure layer, which implements domain ports
-against SQLite, the filesystem, tree-sitter and git. It exports `AstFoldRegionAdapter`, `new`. This
-keeps the behaviour of `ast_fold_region_adapter` explicit for every caller in the folder module.
+folder module, which folds source files into byte-budgeted outlines that an agent can expand back to
+the exact original text. It sits in the infrastructure layer, which implements domain ports against
+SQLite, the filesystem, tree-sitter and git. It exports `AstFoldRegionAdapter`, `new`. This keeps
+the behaviour of `ast_fold_region_adapter` explicit for every caller in the folder module.
 
 External Service: `ast_fold_region_adapter` has the external service expected of the folder
 infrastructure layer and adds no special behaviour of its own.
@@ -19,14 +19,14 @@ Contents:
 - `AstFoldRegionAdapter` - the ast fold region adapter item
 - `new` - the new item
 
-Performance Considerations: `ast_fold_region_adapter` runs in constant time apart from the
-allocation of the value it returns.
+Performance Considerations: The cost of each item in `ast_fold_region_adapter` is stated on that
+item.
 
 Error Handling: `ast_fold_region_adapter` itself has no failure mode; the operations that use it
 return `Result` values with the engine error codes.
 
-Serialization Strategy: `ast_fold_region_adapter` maps between the in-memory domain values and their
-stored or wire form field by field, without losing information on a round trip.
+Serialization Strategy: `ast_fold_region_adapter` derives its result from its inputs; it does not
+convert between a stored or wire form and domain values.
 
 Authentication & Security: `ast_fold_region_adapter` works on local workspace data only, sends
 nothing over the network and stores no secrets.
@@ -55,10 +55,10 @@ pub mod ast_fold_region_adapter;
 
 /*
 Purpose: The `fs_workspace_adapter` module holds `FsWorkspaceAdapter`, `new`. It belongs to the
-folder module, which folds source files into token-budgeted outlines that an agent can expand back
-to the exact original text. It sits in the infrastructure layer, which implements domain ports
-against SQLite, the filesystem, tree-sitter and git. It exports `FsWorkspaceAdapter`, `new`. This
-keeps the behaviour of `fs_workspace_adapter` explicit for every caller in the folder module.
+folder module, which folds source files into byte-budgeted outlines that an agent can expand back to
+the exact original text. It sits in the infrastructure layer, which implements domain ports against
+SQLite, the filesystem, tree-sitter and git. It exports `FsWorkspaceAdapter`, `new`. This keeps the
+behaviour of `fs_workspace_adapter` explicit for every caller in the folder module.
 
 External Service: `fs_workspace_adapter` has the external service expected of the folder
 infrastructure layer and adds no special behaviour of its own.
@@ -74,14 +74,13 @@ Contents:
 - `FsWorkspaceAdapter` - the fs workspace adapter item
 - `new` - the new item
 
-Performance Considerations: `fs_workspace_adapter` runs in constant time apart from the allocation
-of the value it returns.
+Performance Considerations: The cost of each item in `fs_workspace_adapter` is stated on that item.
 
 Error Handling: `fs_workspace_adapter` itself has no failure mode; the operations that use it return
 `Result` values with the engine error codes.
 
-Serialization Strategy: `fs_workspace_adapter` maps between the in-memory domain values and their
-stored or wire form field by field, without losing information on a round trip.
+Serialization Strategy: `fs_workspace_adapter` derives its result from its inputs; it does not
+convert between a stored or wire form and domain values.
 
 Authentication & Security: `fs_workspace_adapter` works on local workspace data only, sends nothing
 over the network and stores no secrets.

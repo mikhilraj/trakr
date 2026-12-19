@@ -11,10 +11,10 @@ types and rules and performs no I/O. This keeps the behaviour of `DependencySour
 every caller in the deps module.
 
 Business Rules: `DependencySources` keeps the deps module rules in one place so every caller applies
-them the same way. `DependencySources` stays deterministic for the same inputs so repeated agent
-requests give the same answer. This keeps the behaviour of `DependencySources` explicit for every
-caller in the deps module. The deps module resolves lockfile-exact dependency versions and serves
-their documentation from local package caches without network access.
+them the same way. `DependencySources` gives the same answer for the same inputs as long as the
+files, stores or processes behind it are unchanged. This keeps the behaviour of `DependencySources`
+explicit for every caller in the deps module. The deps module resolves lockfile-exact dependency
+versions and serves their documentation from local package caches without network access.
 
 Contract Guarantees:
 - `DependencySources` never returns a value that breaks the invariants of its own type
@@ -23,8 +23,8 @@ Contract Guarantees:
 Implementation Responsibilities:
 - `DependencySources` keeps the deps module rules in one place so every caller applies them the same
   way
-- `DependencySources` stays deterministic for the same inputs so repeated agent requests give the
-  same answer
+- `DependencySources` gives the same answer for the same inputs as long as the files, stores or
+  processes behind it are unchanged
 
 Usage Context:
 - called by the deps application services when a request needs dependency sources
@@ -53,19 +53,20 @@ pub trait DependencySources {
     documentation from local package caches without network access. It sits in the domain layer,
     which holds pure types and rules and performs no I/O.
 
-    Algorithm: `DependencySources::locate` reads its inputs, applies the deps rules in a fixed order
-    and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `DependencySources::locate` is a port method whose adapter reads the local package
+    caches, so its result depends on that external state as well as on its arguments.
 
     Business Rules Applied: `DependencySources::locate` keeps the deps module rules in one place so
-    every caller applies them the same way. `DependencySources::locate` stays deterministic for the
-    same inputs so repeated agent requests give the same answer.
+    every caller applies them the same way. `DependencySources::locate` gives the same answer for
+    the same inputs as long as the external state it reads is unchanged.
 
     Validation Steps: `DependencySources::locate` performs no runtime validation of its own; the
     types of its inputs already carry every invariant it needs, so invalid values cannot reach it.
     This keeps the behaviour of `DependencySources::locate` explicit for every caller in the deps
     module.
 
-    Side Effects: None. `DependencySources::locate` is pure.
+    Side Effects: `DependencySources::locate` is a port method whose adapter reads the local package
+    caches.
 
     Domain Errors:
     - `EngineError` when the input or the underlying resource cannot satisfy the request
@@ -78,19 +79,19 @@ pub trait DependencySources {
     values; after a successful call the result satisfies the invariants of its type and the inputs
     are unchanged.
 
-    Performance: `DependencySources::locate` runs in constant time apart from the allocation of the
-    value it returns.
+    Performance: The cost of `DependencySources::locate` is dominated by I/O: it is a port method
+    whose adapter reads the local package caches.
 
     Thread Safety: `DependencySources::locate` takes `&self` and does not mutate shared state
     through it, so concurrent calls on a shared reference are as safe as the receiver type allows.
 
     Business Impact: `DependencySources::locate` keeps the deps module rules in one place so every
-    caller applies them the same way. `DependencySources::locate` stays deterministic for the same
-    inputs so repeated agent requests give the same answer.
+    caller applies them the same way. `DependencySources::locate` gives the same answer for the same
+    inputs as long as the external state it reads is unchanged.
 
     Domain Standards: `DependencySources::locate` keeps the deps module rules in one place so every
-    caller applies them the same way. `DependencySources::locate` stays deterministic for the same
-    inputs so repeated agent requests give the same answer.
+    caller applies them the same way. `DependencySources::locate` gives the same answer for the same
+    inputs as long as the external state it reads is unchanged.
 
     Parameters:
     - `package` - the package of type `&LockedPackage`, borrowed for the duration of the call;

@@ -3,7 +3,7 @@ Module Title: Folder Domain Fold Plan
 
 Module Description: Byte-budgeted folding - keep the targets and their direct neighbors verbatim,
 collapse the largest unrelated function bodies into one-line stubs until the file fits. It belongs
-to the folder module, which folds source files into token-budgeted outlines that an agent can expand
+to the folder module, which folds source files into byte-budgeted outlines that an agent can expand
 back to the exact original text.
 
 Domain Responsibility:

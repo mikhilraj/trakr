@@ -21,7 +21,7 @@ Evaluation Criteria:
 
 Usage Context:
 - called by the indexer application services when a request needs file is indexable
-- used in tests to exercise file is indexable without the full engine
+- not referenced directly by any test
 
 Composability:
 - `FileIsIndexable` keeps the indexer module rules in one place so every caller applies them the

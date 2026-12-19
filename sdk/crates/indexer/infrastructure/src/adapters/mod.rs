@@ -21,14 +21,14 @@ Contents:
 - `new` - the new item
 - `resolve` - the resolve item
 
-Performance Considerations: `fs_source_tree_adapter` runs in constant time apart from the allocation
-of the value it returns.
+Performance Considerations: The cost of each item in `fs_source_tree_adapter` is stated on that
+item.
 
 Error Handling: `fs_source_tree_adapter` itself has no failure mode; the operations that use it
 return `Result` values with the engine error codes.
 
-Serialization Strategy: `fs_source_tree_adapter` maps between the in-memory domain values and their
-stored or wire form field by field, without losing information on a round trip.
+Serialization Strategy: `fs_source_tree_adapter` derives its result from its inputs; it does not
+convert between a stored or wire form and domain values.
 
 Authentication & Security: `fs_source_tree_adapter` works on local workspace data only, sends
 nothing over the network and stores no secrets.
@@ -82,14 +82,14 @@ Contents:
 - `grammar` - the grammar item
 - `is_test_path` - the is test path item
 
-Performance Considerations: `tree_sitter_parser_adapter` runs in constant time apart from the
-allocation of the value it returns.
+Performance Considerations: The cost of each item in `tree_sitter_parser_adapter` is stated on that
+item.
 
 Error Handling: `tree_sitter_parser_adapter` itself has no failure mode; the operations that use it
 return `Result` values with the engine error codes.
 
-Serialization Strategy: `tree_sitter_parser_adapter` maps between the in-memory domain values and
-their stored or wire form field by field, without losing information on a round trip.
+Serialization Strategy: `tree_sitter_parser_adapter` derives its result from its inputs; it does not
+convert between a stored or wire form and domain values.
 
 Authentication & Security: `tree_sitter_parser_adapter` works on local workspace data only, sends
 nothing over the network and stores no secrets.

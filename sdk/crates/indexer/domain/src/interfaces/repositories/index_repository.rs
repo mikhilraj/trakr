@@ -29,7 +29,7 @@ Recovery Guidance:
 
 Usage Context:
 - called by the indexer application services when a request needs index change
-- used in tests to exercise index change without the full engine
+- not referenced directly by any test
 
 Variants:
 - `Upsert` - the upsert case
@@ -74,12 +74,12 @@ Contract Guarantees:
 Implementation Responsibilities:
 - `IndexRepository` keeps the indexer module rules in one place so every caller applies them the
   same way
-- `IndexRepository` stays deterministic for the same inputs so repeated agent requests give the same
-  answer
+- `IndexRepository` gives the same answer for the same inputs as long as the files, stores or
+  processes behind it are unchanged
 
 Usage Context:
 - called by the indexer application services when a request needs index repository
-- used in tests to exercise index repository without the full engine
+- not referenced directly by any test
 
 Methods:
 - `file_hashes` - file hashes
@@ -106,11 +106,11 @@ pub trait IndexRepository {
     symbols and references in the local index. It sits in the domain layer, which holds pure types
     and rules and performs no I/O.
 
-    Algorithm: `IndexRepository::file_hashes` reads its inputs, applies the indexer rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `IndexRepository::file_hashes` is a port method whose adapter reads the local SQLite
+    index, so its result depends on that external state as well as on its arguments.
 
-    Persistence Rules: `IndexRepository::file_hashes` opens no transaction; it performs no
-    persistence of its own and works on values already loaded. This keeps the behaviour of
+    Persistence Rules: `IndexRepository::file_hashes` declares no transaction handling; it is a port
+    method whose adapter reads the local SQLite index. This keeps the behaviour of
     `IndexRepository::file_hashes` explicit for every caller in the indexer module. The indexer
     module walks the workspace, parses supported source files with tree-sitter and records their
     symbols and references in the local index.
@@ -119,7 +119,8 @@ pub trait IndexRepository {
     1. Accept the already typed inputs of `IndexRepository::file_hashes` as valid by construction.
     2. `IndexRepository::file_hashes` applies the same rule on every call, independent of call order
 
-    Side Effects: None. `IndexRepository::file_hashes` is pure.
+    Side Effects: `IndexRepository::file_hashes` is a port method whose adapter reads the local
+    SQLite index.
 
     Persistence Errors:
     - `EngineError` when the input or the underlying resource cannot satisfy the request
@@ -133,18 +134,18 @@ pub trait IndexRepository {
     values; after a successful call the result satisfies the invariants of its type and the inputs
     are unchanged.
 
-    Performance: `IndexRepository::file_hashes` runs in constant time apart from the allocation of
-    the value it returns.
+    Performance: The cost of `IndexRepository::file_hashes` is dominated by I/O: it is a port method
+    whose adapter reads the local SQLite index.
 
     Thread Safety: `IndexRepository::file_hashes` takes `&self` and does not mutate shared state
     through it, so concurrent calls on a shared reference are as safe as the receiver type allows.
 
-    Persistence Impact: `IndexRepository::file_hashes` opens no transaction; it performs no
-    persistence of its own and works on values already loaded. This keeps the behaviour of
+    Persistence Impact: `IndexRepository::file_hashes` declares no transaction handling; it is a
+    port method whose adapter reads the local SQLite index. This keeps the behaviour of
     `IndexRepository::file_hashes` explicit for every caller in the indexer module.
 
-    Persistence Standards: `IndexRepository::file_hashes` opens no transaction; it performs no
-    persistence of its own and works on values already loaded.
+    Persistence Standards: `IndexRepository::file_hashes` declares no transaction handling; it is a
+    port method whose adapter reads the local SQLite index.
 
     Parameters: None. `IndexRepository::file_hashes` takes no arguments besides the `&self`
     receiver.
@@ -176,20 +177,21 @@ pub trait IndexRepository {
     and references in the local index. It sits in the domain layer, which holds pure types and rules
     and performs no I/O.
 
-    Algorithm: `IndexRepository::apply` reads its inputs, applies the indexer rules in a fixed order
-    and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `IndexRepository::apply` is a port method whose adapter writes the local SQLite
+    index, so its result depends on that external state as well as on its arguments.
 
-    Persistence Rules: `IndexRepository::apply` opens no transaction; it performs no persistence of
-    its own and works on values already loaded. This keeps the behaviour of `IndexRepository::apply`
-    explicit for every caller in the indexer module. The indexer module walks the workspace, parses
-    supported source files with tree-sitter and records their symbols and references in the local
-    index.
+    Persistence Rules: `IndexRepository::apply` declares no transaction handling; it is a port
+    method whose adapter writes the local SQLite index. This keeps the behaviour of
+    `IndexRepository::apply` explicit for every caller in the indexer module. The indexer module
+    walks the workspace, parses supported source files with tree-sitter and records their symbols
+    and references in the local index.
 
     Validation Steps:
     1. Accept the already typed inputs of `IndexRepository::apply` as valid by construction.
     2. `IndexRepository::apply` applies the same rule on every call, independent of call order
 
-    Side Effects: None. `IndexRepository::apply` is pure.
+    Side Effects: `IndexRepository::apply` is a port method whose adapter writes the local SQLite
+    index.
 
     Persistence Errors:
     - `EngineError` when the input or the underlying resource cannot satisfy the request
@@ -203,18 +205,18 @@ pub trait IndexRepository {
     after a successful call the result satisfies the invariants of its type and the inputs are
     unchanged.
 
-    Performance: `IndexRepository::apply` runs in constant time apart from the allocation of the
-    value it returns.
+    Performance: The cost of `IndexRepository::apply` is dominated by I/O: it is a port method whose
+    adapter writes the local SQLite index.
 
     Thread Safety: `IndexRepository::apply` takes `&self` and does not mutate shared state through
     it, so concurrent calls on a shared reference are as safe as the receiver type allows.
 
-    Persistence Impact: `IndexRepository::apply` opens no transaction; it performs no persistence of
-    its own and works on values already loaded. This keeps the behaviour of `IndexRepository::apply`
-    explicit for every caller in the indexer module.
+    Persistence Impact: `IndexRepository::apply` declares no transaction handling; it is a port
+    method whose adapter writes the local SQLite index. This keeps the behaviour of
+    `IndexRepository::apply` explicit for every caller in the indexer module.
 
-    Persistence Standards: `IndexRepository::apply` opens no transaction; it performs no persistence
-    of its own and works on values already loaded.
+    Persistence Standards: `IndexRepository::apply` declares no transaction handling; it is a port
+    method whose adapter writes the local SQLite index.
 
     Parameters:
     - `changes` - the changes of type `&[IndexChange]`, borrowed for the duration of the call;
@@ -247,11 +249,11 @@ pub trait IndexRepository {
     their symbols and references in the local index. It sits in the domain layer, which holds pure
     types and rules and performs no I/O.
 
-    Algorithm: `IndexRepository::search` reads its inputs, applies the indexer rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `IndexRepository::search` is a port method whose adapter reads the local SQLite
+    index, so its result depends on that external state as well as on its arguments.
 
-    Persistence Rules: `IndexRepository::search` opens no transaction; it performs no persistence of
-    its own and works on values already loaded. This keeps the behaviour of
+    Persistence Rules: `IndexRepository::search` declares no transaction handling; it is a port
+    method whose adapter reads the local SQLite index. This keeps the behaviour of
     `IndexRepository::search` explicit for every caller in the indexer module. The indexer module
     walks the workspace, parses supported source files with tree-sitter and records their symbols
     and references in the local index.
@@ -260,7 +262,8 @@ pub trait IndexRepository {
     1. Accept the already typed inputs of `IndexRepository::search` as valid by construction.
     2. `IndexRepository::search` applies the same rule on every call, independent of call order
 
-    Side Effects: None. `IndexRepository::search` is pure.
+    Side Effects: `IndexRepository::search` is a port method whose adapter reads the local SQLite
+    index.
 
     Persistence Errors:
     - `EngineError` when the input or the underlying resource cannot satisfy the request
@@ -274,18 +277,18 @@ pub trait IndexRepository {
     after a successful call the result satisfies the invariants of its type and the inputs are
     unchanged.
 
-    Performance: `IndexRepository::search` runs in constant time apart from the allocation of the
-    value it returns.
+    Performance: The cost of `IndexRepository::search` is dominated by I/O: it is a port method
+    whose adapter reads the local SQLite index.
 
     Thread Safety: `IndexRepository::search` takes `&self` and does not mutate shared state through
     it, so concurrent calls on a shared reference are as safe as the receiver type allows.
 
-    Persistence Impact: `IndexRepository::search` opens no transaction; it performs no persistence
-    of its own and works on values already loaded. This keeps the behaviour of
+    Persistence Impact: `IndexRepository::search` declares no transaction handling; it is a port
+    method whose adapter reads the local SQLite index. This keeps the behaviour of
     `IndexRepository::search` explicit for every caller in the indexer module.
 
-    Persistence Standards: `IndexRepository::search` opens no transaction; it performs no
-    persistence of its own and works on values already loaded.
+    Persistence Standards: `IndexRepository::search` declares no transaction handling; it is a port
+    method whose adapter reads the local SQLite index.
 
     Parameters:
     - `query` - the query of type `&str`, borrowed for the duration of the call
@@ -326,20 +329,21 @@ pub trait IndexRepository {
     their symbols and references in the local index. It sits in the domain layer, which holds pure
     types and rules and performs no I/O.
 
-    Algorithm: `IndexRepository::stats` reads its inputs, applies the indexer rules in a fixed order
-    and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `IndexRepository::stats` is a port method whose adapter reads the local SQLite index,
+    so its result depends on that external state as well as on its arguments.
 
-    Persistence Rules: `IndexRepository::stats` opens no transaction; it performs no persistence of
-    its own and works on values already loaded. This keeps the behaviour of `IndexRepository::stats`
-    explicit for every caller in the indexer module. The indexer module walks the workspace, parses
-    supported source files with tree-sitter and records their symbols and references in the local
-    index.
+    Persistence Rules: `IndexRepository::stats` declares no transaction handling; it is a port
+    method whose adapter reads the local SQLite index. This keeps the behaviour of
+    `IndexRepository::stats` explicit for every caller in the indexer module. The indexer module
+    walks the workspace, parses supported source files with tree-sitter and records their symbols
+    and references in the local index.
 
     Validation Steps:
     1. Accept the already typed inputs of `IndexRepository::stats` as valid by construction.
     2. `IndexRepository::stats` applies the same rule on every call, independent of call order
 
-    Side Effects: None. `IndexRepository::stats` is pure.
+    Side Effects: `IndexRepository::stats` is a port method whose adapter reads the local SQLite
+    index.
 
     Persistence Errors:
     - `EngineError` when the input or the underlying resource cannot satisfy the request
@@ -353,18 +357,18 @@ pub trait IndexRepository {
     after a successful call the result satisfies the invariants of its type and the inputs are
     unchanged.
 
-    Performance: `IndexRepository::stats` runs in constant time apart from the allocation of the
-    value it returns.
+    Performance: The cost of `IndexRepository::stats` is dominated by I/O: it is a port method whose
+    adapter reads the local SQLite index.
 
     Thread Safety: `IndexRepository::stats` takes `&self` and does not mutate shared state through
     it, so concurrent calls on a shared reference are as safe as the receiver type allows.
 
-    Persistence Impact: `IndexRepository::stats` opens no transaction; it performs no persistence of
-    its own and works on values already loaded. This keeps the behaviour of `IndexRepository::stats`
-    explicit for every caller in the indexer module.
+    Persistence Impact: `IndexRepository::stats` declares no transaction handling; it is a port
+    method whose adapter reads the local SQLite index. This keeps the behaviour of
+    `IndexRepository::stats` explicit for every caller in the indexer module.
 
-    Persistence Standards: `IndexRepository::stats` opens no transaction; it performs no persistence
-    of its own and works on values already loaded.
+    Persistence Standards: `IndexRepository::stats` declares no transaction handling; it is a port
+    method whose adapter reads the local SQLite index.
 
     Parameters: None. `IndexRepository::stats` takes no arguments besides the `&self` receiver.
 

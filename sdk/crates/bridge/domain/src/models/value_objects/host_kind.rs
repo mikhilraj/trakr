@@ -175,8 +175,8 @@ impl HostKind {
     - `HostKind::parse` never returns a value that breaks the invariants of its own type
     - `HostKind::parse` leaves its inputs unchanged when it refuses a request
 
-    Performance Considerations: `HostKind::parse` runs in constant time apart from the allocation of
-    the value it returns.
+    Performance Considerations: `HostKind::parse` runs in time linear in the size of its inputs and
+    allocates only the values it returns.
 
     Thread Safety: `HostKind::parse` is an associated function with no receiver and keeps no global
     or static mutable state, so concurrent calls with independent arguments are safe.

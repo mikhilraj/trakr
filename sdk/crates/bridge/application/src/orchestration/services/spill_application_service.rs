@@ -15,12 +15,12 @@ the engine to coding agents through the command-line interface and the stdio MCP
 Use Case Responsibilities:
 - `SpillApplicationService` keeps the bridge module rules in one place so every caller applies them
   the same way
-- `SpillApplicationService` stays deterministic for the same inputs so repeated agent requests give
-  the same answer
+- `SpillApplicationService` gives the same answer for the same inputs as long as the files, stores
+  or processes behind it are unchanged
 
-Domain Coordination: `SpillApplicationService` reads its inputs, applies the bridge rules in a fixed
-order and returns the first decisive result, so the outcome depends only on the inputs. This keeps
-the behaviour of `SpillApplicationService` explicit for every caller in the bridge module.
+Domain Coordination: `SpillApplicationService` combines its inputs with the state read through its
+ports or handles, so results depend on that state as well as on the inputs. This keeps the behaviour
+of `SpillApplicationService` explicit for every caller in the bridge module.
 
 Infrastructure Dependencies:
 - `bridge_domain` - a crate this file imports
@@ -32,8 +32,8 @@ them. It belongs to the bridge module, which exposes the engine to coding agents
 command-line interface and the stdio MCP server. It sits in the application layer, which
 orchestrates domain rules and ports into use cases without touching storage directly.
 
-Transaction Management: `SpillApplicationService` opens no transaction; it performs no persistence
-of its own and works on values already loaded.
+Transaction Management: `SpillApplicationService` opens no transaction itself; the repositories
+behind its ports own any transaction.
 
 Error Handling: `SpillApplicationService` itself has no failure mode; the operations that use it
 return `Result` values with the engine error codes. This keeps the behaviour of
@@ -41,15 +41,15 @@ return `Result` values with the engine error codes. This keeps the behaviour of
 
 Input Validation: None. `SpillApplicationService` performs no validation of its own.
 
-Output Transformation: `SpillApplicationService` maps between the in-memory domain values and their
-stored or wire form field by field, without losing information on a round trip.
+Output Transformation: `SpillApplicationService` derives its result from its inputs; it does not
+convert between a stored or wire form and domain values.
 
 Thread Safety: `SpillApplicationService` holds plain owned data with no interior mutability, so it
 is `Send` and `Sync` whenever its fields are and can be shared by reference safely.
 
-Testing Support: `SpillApplicationService` needs no live service to test; tests build its inputs in
-memory and compare the result directly. This keeps the behaviour of `SpillApplicationService`
-explicit for every caller in the bridge module.
+Testing Support: `SpillApplicationService` needs no network service; tests drive it against a
+temporary directory or in-memory port implementations. This keeps the behaviour of
+`SpillApplicationService` explicit for every caller in the bridge module.
 
 Usage Context:
 - called by the bridge presentation layer when a request needs spill application service
@@ -177,23 +177,23 @@ impl SpillApplicationService {
     - `max_bytes` - the max bytes of type `usize`, taken by value
     - `meta` - the meta of type `Json`, taken by value
 
-    Workflow Orchestration: `SpillApplicationService::spill` reads its inputs, applies the bridge
-    rules in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `SpillApplicationService::spill` explicit for every caller
-    in the bridge module. The bridge module exposes the engine to coding agents through the
+    Workflow Orchestration: `SpillApplicationService::spill` writes the output to the spill store
+    through the `SpillRepository` port, so its result depends on that external state as well as on
+    its arguments. This keeps the behaviour of `SpillApplicationService::spill` explicit for every
+    caller in the bridge module. The bridge module exposes the engine to coding agents through the
     command-line interface and the stdio MCP server.
 
-    Domain Coordination: `SpillApplicationService::spill` reads its inputs, applies the bridge rules
-    in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `SpillApplicationService::spill` explicit for every caller
-    in the bridge module.
+    Domain Coordination: `SpillApplicationService::spill` writes the output to the spill store
+    through the `SpillRepository` port, so its result depends on that external state as well as on
+    its arguments. This keeps the behaviour of `SpillApplicationService::spill` explicit for every
+    caller in the bridge module.
 
     Infrastructure Coordination:
-    - `SpillApplicationService::spill` performs no external operation; it works on values already in
-      memory
+    - `SpillApplicationService::spill` writes the output to the spill store through the
+      `SpillRepository` port
 
-    Transaction Management: `SpillApplicationService::spill` opens no transaction; it performs no
-    persistence of its own and works on values already loaded.
+    Transaction Management: `SpillApplicationService::spill` opens no transaction itself; any
+    persistence happens behind the port it calls, which owns its own transaction handling.
 
     Input Validation: None. `SpillApplicationService::spill` performs no validation of its own.
 
@@ -201,24 +201,24 @@ impl SpillApplicationService {
     operation is refused. The caller owns the returned value and may keep it after
     `SpillApplicationService::spill` ends. No partially built value is ever returned.
 
-    Side Effects: `SpillApplicationService::spill` performs no I/O, touches no global state and
-    leaves its arguments unchanged, so calling it twice with the same input gives the same result.
-    This keeps the behaviour of `SpillApplicationService::spill` explicit for every caller in the
-    bridge module.
+    Side Effects: `SpillApplicationService::spill` writes the output to the spill store through the
+    `SpillRepository` port, so its result also depends on that external state. This keeps the
+    behaviour of `SpillApplicationService::spill` explicit for every caller in the bridge module.
 
     Error Handling: `SpillApplicationService::spill` reports every failure as `EngineError` inside
     the returned `Result` and never panics on bad input; callers match on the error code to decide
     how to recover. Fallible inner calls are propagated with the `?` operator so their original code
     is preserved.
 
-    Performance Characteristics: `SpillApplicationService::spill` runs in constant time apart from
-    the allocation of the value it returns.
+    Performance Characteristics: The cost of `SpillApplicationService::spill` is dominated by I/O:
+    it writes the output to the spill store through the `SpillRepository` port.
 
     Thread Safety: `SpillApplicationService::spill` takes `&self` and does not mutate shared state
     through it, so concurrent calls on a shared reference are as safe as the receiver type allows.
 
-    Testing Support: `SpillApplicationService::spill` needs no live service to test; tests build its
-    inputs in memory and compare the result directly. This keeps the behaviour of
+    Testing Support: `SpillApplicationService::spill` needs no network service, but it writes the
+    output to the spill store through the `SpillRepository` port, so tests drive it against a
+    temporary directory or in-memory port implementations. This keeps the behaviour of
     `SpillApplicationService::spill` explicit for every caller in the bridge module.
 
     Usage Context:
@@ -233,10 +233,10 @@ impl SpillApplicationService {
     Generics: None. No generic parameters.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
-    Decision Order: `SpillApplicationService::spill` reads its inputs, applies the bridge rules in a
-    fixed order and returns the first decisive result, so the outcome depends only on the inputs.
-    This keeps the behaviour of `SpillApplicationService::spill` explicit for every caller in the
-    bridge module.
+    Decision Order: `SpillApplicationService::spill` writes the output to the spill store through
+    the `SpillRepository` port, so its result depends on that external state as well as on its
+    arguments. This keeps the behaviour of `SpillApplicationService::spill` explicit for every
+    caller in the bridge module.
 
     Budget Enforcement: `SpillApplicationService::spill` respects the byte budget passed down from
     the request and never renders more output than that budget allows. This keeps the behaviour of
@@ -298,35 +298,33 @@ impl SpillApplicationService {
     - `page` - the page of type `Option<usize>`, taken by value
     - `limit` - the limit of type `Option<usize>`, taken by value
 
-    Workflow Orchestration: `SpillApplicationService::search` reads its inputs, applies the bridge
-    rules in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `SpillApplicationService::search` explicit for every caller
-    in the bridge module. The bridge module exposes the engine to coding agents through the
+    Workflow Orchestration: `SpillApplicationService::search` reads the spill store through the
+    `SpillRepository` port, so its result depends on that external state as well as on its
+    arguments. This keeps the behaviour of `SpillApplicationService::search` explicit for every
+    caller in the bridge module. The bridge module exposes the engine to coding agents through the
     command-line interface and the stdio MCP server.
 
-    Domain Coordination: `SpillApplicationService::search` reads its inputs, applies the bridge
-    rules in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `SpillApplicationService::search` explicit for every caller
-    in the bridge module.
+    Domain Coordination: `SpillApplicationService::search` reads the spill store through the
+    `SpillRepository` port, so its result depends on that external state as well as on its
+    arguments. This keeps the behaviour of `SpillApplicationService::search` explicit for every
+    caller in the bridge module.
 
     Infrastructure Coordination:
-    - `SpillApplicationService::search` performs no external operation; it works on values already
-      in memory
+    - `SpillApplicationService::search` reads the spill store through the `SpillRepository` port
 
-    Transaction Management: `SpillApplicationService::search` opens no transaction; it performs no
-    persistence of its own and works on values already loaded.
+    Transaction Management: `SpillApplicationService::search` opens no transaction itself; any
+    persistence happens behind the port it calls, which owns its own transaction handling.
 
-    Input Validation: Check `hits.is_empty()                     && let Some(id) = id` and take the
-    early branch when it holds.
+    Input Validation: When a search restricted to one spill `id` finds nothing, `page(id, 0)` is
+    called so that an unknown `id` is reported as an error rather than as an empty result.
 
     Return Value: `Result<Json, EngineError>`, carrying `Json` on success or `EngineError` when the
     operation is refused. The caller owns the returned value and may keep it after
     `SpillApplicationService::search` ends. No partially built value is ever returned.
 
-    Side Effects: `SpillApplicationService::search` performs no I/O, touches no global state and
-    leaves its arguments unchanged, so calling it twice with the same input gives the same result.
-    This keeps the behaviour of `SpillApplicationService::search` explicit for every caller in the
-    bridge module.
+    Side Effects: `SpillApplicationService::search` reads the spill store through the
+    `SpillRepository` port, so its result also depends on that external state. This keeps the
+    behaviour of `SpillApplicationService::search` explicit for every caller in the bridge module.
 
     Error Handling: `SpillApplicationService::search` reports every failure as `EngineError` inside
     the returned `Result` and never panics on bad input; callers match on the error code to decide
@@ -339,9 +337,10 @@ impl SpillApplicationService {
     Thread Safety: `SpillApplicationService::search` takes `&self` and does not mutate shared state
     through it, so concurrent calls on a shared reference are as safe as the receiver type allows.
 
-    Testing Support: `SpillApplicationService::search` needs no live service to test; tests build
-    its inputs in memory and compare the result directly. This keeps the behaviour of
-    `SpillApplicationService::search` explicit for every caller in the bridge module.
+    Testing Support: `SpillApplicationService::search` needs no network service, but it reads the
+    spill store through the `SpillRepository` port, so tests drive it against a temporary directory
+    or in-memory port implementations. This keeps the behaviour of `SpillApplicationService::search`
+    explicit for every caller in the bridge module.
 
     Usage Context:
     - called by the bridge presentation layer when a request needs search
@@ -355,10 +354,10 @@ impl SpillApplicationService {
     Generics: None. No generic parameters.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
-    Decision Order: `SpillApplicationService::search` reads its inputs, applies the bridge rules in
-    a fixed order and returns the first decisive result, so the outcome depends only on the inputs.
-    This keeps the behaviour of `SpillApplicationService::search` explicit for every caller in the
-    bridge module.
+    Decision Order: `SpillApplicationService::search` reads the spill store through the
+    `SpillRepository` port, so its result depends on that external state as well as on its
+    arguments. This keeps the behaviour of `SpillApplicationService::search` explicit for every
+    caller in the bridge module.
 
     Budget Enforcement: `SpillApplicationService::search` respects the byte budget passed down from
     the request and never renders more output than that budget allows. This keeps the behaviour of
@@ -423,23 +422,22 @@ impl SpillApplicationService {
     - `id` - the id of type `&str`, borrowed for the duration of the call
     - `page` - the page of type `usize`, taken by value
 
-    Workflow Orchestration: `SpillApplicationService::page` reads its inputs, applies the bridge
-    rules in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `SpillApplicationService::page` explicit for every caller in
-    the bridge module. The bridge module exposes the engine to coding agents through the
+    Workflow Orchestration: `SpillApplicationService::page` reads the spill store through the
+    `SpillRepository` port, so its result depends on that external state as well as on its
+    arguments. This keeps the behaviour of `SpillApplicationService::page` explicit for every caller
+    in the bridge module. The bridge module exposes the engine to coding agents through the
     command-line interface and the stdio MCP server.
 
-    Domain Coordination: `SpillApplicationService::page` reads its inputs, applies the bridge rules
-    in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `SpillApplicationService::page` explicit for every caller in
-    the bridge module.
+    Domain Coordination: `SpillApplicationService::page` reads the spill store through the
+    `SpillRepository` port, so its result depends on that external state as well as on its
+    arguments. This keeps the behaviour of `SpillApplicationService::page` explicit for every caller
+    in the bridge module.
 
     Infrastructure Coordination:
-    - `SpillApplicationService::page` performs no external operation; it works on values already in
-      memory
+    - `SpillApplicationService::page` reads the spill store through the `SpillRepository` port
 
-    Transaction Management: `SpillApplicationService::page` opens no transaction; it performs no
-    persistence of its own and works on values already loaded.
+    Transaction Management: `SpillApplicationService::page` opens no transaction itself; any
+    persistence happens behind the port it calls, which owns its own transaction handling.
 
     Input Validation: None. `SpillApplicationService::page` performs no validation of its own.
 
@@ -447,25 +445,25 @@ impl SpillApplicationService {
     operation is refused. The caller owns the returned value and may keep it after
     `SpillApplicationService::page` ends. No partially built value is ever returned.
 
-    Side Effects: `SpillApplicationService::page` performs no I/O, touches no global state and
-    leaves its arguments unchanged, so calling it twice with the same input gives the same result.
-    This keeps the behaviour of `SpillApplicationService::page` explicit for every caller in the
-    bridge module.
+    Side Effects: `SpillApplicationService::page` reads the spill store through the
+    `SpillRepository` port, so its result also depends on that external state. This keeps the
+    behaviour of `SpillApplicationService::page` explicit for every caller in the bridge module.
 
     Error Handling: `SpillApplicationService::page` reports every failure as `EngineError` inside
     the returned `Result` and never panics on bad input; callers match on the error code to decide
     how to recover. Fallible inner calls are propagated with the `?` operator so their original code
     is preserved.
 
-    Performance Characteristics: `SpillApplicationService::page` runs in constant time apart from
-    the allocation of the value it returns.
+    Performance Characteristics: The cost of `SpillApplicationService::page` is dominated by I/O: it
+    reads the spill store through the `SpillRepository` port.
 
     Thread Safety: `SpillApplicationService::page` takes `&self` and does not mutate shared state
     through it, so concurrent calls on a shared reference are as safe as the receiver type allows.
 
-    Testing Support: `SpillApplicationService::page` needs no live service to test; tests build its
-    inputs in memory and compare the result directly. This keeps the behaviour of
-    `SpillApplicationService::page` explicit for every caller in the bridge module.
+    Testing Support: `SpillApplicationService::page` needs no network service, but it reads the
+    spill store through the `SpillRepository` port, so tests drive it against a temporary directory
+    or in-memory port implementations. This keeps the behaviour of `SpillApplicationService::page`
+    explicit for every caller in the bridge module.
 
     Usage Context:
     - called by the bridge presentation layer when a request needs page
@@ -479,10 +477,10 @@ impl SpillApplicationService {
     Generics: None. No generic parameters.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
-    Decision Order: `SpillApplicationService::page` reads its inputs, applies the bridge rules in a
-    fixed order and returns the first decisive result, so the outcome depends only on the inputs.
-    This keeps the behaviour of `SpillApplicationService::page` explicit for every caller in the
-    bridge module.
+    Decision Order: `SpillApplicationService::page` reads the spill store through the
+    `SpillRepository` port, so its result depends on that external state as well as on its
+    arguments. This keeps the behaviour of `SpillApplicationService::page` explicit for every caller
+    in the bridge module.
 
     Budget Enforcement: `SpillApplicationService::page` respects the byte budget passed down from
     the request and never renders more output than that budget allows. This keeps the behaviour of

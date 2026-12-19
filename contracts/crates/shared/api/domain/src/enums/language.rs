@@ -95,19 +95,17 @@ impl Language {
 }
 
 /*
-Purpose: The `tests` module holds `detects_every_extension`. It belongs to the shared-contracts
-module, which holds the shared wire contracts every crate agrees on - identity, limits, the MCP tool
-catalog, JSON encoding and the engine error codes.
+Purpose: The `tests` module holds the unit tests of `language.rs`: `detects_every_extension`. It is
+compiled only under `cfg(test)`, so it is not part of the built library, and it reaches the private
+items of the file through `use super::*`. Following the [test_code] rule, the test functions inside
+it carry no item comments; their names say what they check. The tests build every value they need in
+memory, call the items under test directly and compare the results with assertions, so a failure
+points at the exact item and input that broke.
 */
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /*
-    Purpose: Test `detects_every_extension` checks that detects every extension. It belongs to the
-    shared-contracts module, which holds the shared wire contracts every crate agrees on - identity,
-    limits, the MCP tool catalog, JSON encoding and the engine error codes.
-    */
     #[test]
     fn detects_every_extension() {
         assert_eq!(Language::from_path("src/a.rs"), Some(Language::Rust));

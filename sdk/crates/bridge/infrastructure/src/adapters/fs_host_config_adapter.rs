@@ -1,5 +1,7 @@
-use std::fs;
+use std::fs::{self, OpenOptions};
+use std::io::Write;
 use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use bridge_domain::{HostConfigFiles, HostKind};
 use indexer_infrastructure::FsSourceTreeAdapter;
@@ -22,8 +24,8 @@ no inline literals, and depends only on the layers below its own.
 Integration Approach: `FsHostConfigAdapter` has the integration approach expected of the bridge
 infrastructure layer and adds no special behaviour of its own.
 
-Performance Considerations: `FsHostConfigAdapter` runs in constant time apart from the allocation of
-the value it returns.
+Performance Considerations: Building or reading a `FsHostConfigAdapter` value costs no more than its
+fields; the cost of each method is stated on that method.
 
 Error Handling: `FsHostConfigAdapter` itself has no failure mode; the operations that use it return
 `Result` values with the engine error codes.
@@ -65,17 +67,16 @@ impl FsHostConfigAdapter {
     order and returns the first decisive result, so the outcome depends only on the inputs.
 
     External Operations:
-    - `FsHostConfigAdapter::new` performs no external operation; it works on values already in
-      memory
+    - `FsHostConfigAdapter::new` reads and writes nothing outside memory; it works on its arguments
 
-    Data Serialization: `FsHostConfigAdapter::new` maps between the in-memory domain values and
-    their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `FsHostConfigAdapter::new` derives its result from its inputs; it does not
+    convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `FsHostConfigAdapter::new` performs no runtime validation; typed inputs carry every invariant
 
     Side Effects:
-    - `FsHostConfigAdapter::new` performs no I/O and changes no shared state
+    - `FsHostConfigAdapter::new` reads and writes nothing outside memory
 
     Technical Errors:
     - `FsHostConfigAdapter::new` raises no technical error of its own; it never returns `Result`
@@ -104,7 +105,8 @@ impl FsHostConfigAdapter {
 
     Returns: `FsHostConfigAdapter`, owned by the caller.
 
-    Generics: None. No generic parameters.
+    Generics: `root` is `impl Into<PathBuf>`, so each call is monomorphised for the concrete
+    argument type.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
     Created_on: 19th-Dec-2026
@@ -129,22 +131,21 @@ impl FsHostConfigAdapter {
     the command-line interface and the stdio MCP server. It sits in the infrastructure layer, which
     implements domain ports against SQLite, the filesystem, tree-sitter and git.
 
-    Algorithm: `FsHostConfigAdapter::on_path` reads its inputs, applies the bridge rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `FsHostConfigAdapter::on_path` reads the `PATH` environment variable and checks the
+    filesystem, so its result depends on that external state as well as on its arguments.
 
     External Operations:
-    - `FsHostConfigAdapter::on_path` performs no external operation; it works on values already in
-      memory
+    - `FsHostConfigAdapter::on_path` reads the `PATH` environment variable and checks the filesystem
 
-    Data Serialization: `FsHostConfigAdapter::on_path` maps between the in-memory domain values and
-    their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `FsHostConfigAdapter::on_path` derives its result from its inputs and the
+    external state it reads; it does not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `FsHostConfigAdapter::on_path` performs no runtime validation; typed inputs carry every
       invariant
 
     Side Effects:
-    - `FsHostConfigAdapter::on_path` performs no I/O and changes no shared state
+    - `FsHostConfigAdapter::on_path` reads the `PATH` environment variable and checks the filesystem
 
     Technical Errors:
     - `FsHostConfigAdapter::on_path` raises no technical error of its own; it never returns `Result`
@@ -199,14 +200,14 @@ impl HostConfigFiles for FsHostConfigAdapter {
     stdio MCP server. It sits in the infrastructure layer, which implements domain ports against
     SQLite, the filesystem, tree-sitter and git.
 
-    Algorithm: `FsHostConfigAdapter::read` reads its inputs, applies the bridge rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `FsHostConfigAdapter::read` reads a file under the repository root, so its result
+    depends on that external state as well as on its arguments.
 
     External Operations:
     - `FsHostConfigAdapter::read` touches the filesystem under the workspace or cache root
 
-    Data Serialization: `FsHostConfigAdapter::read` maps between the in-memory domain values and
-    their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `FsHostConfigAdapter::read` derives its result from its inputs and the
+    external state it reads; it does not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `FsHostConfigAdapter::read` performs no runtime validation; typed inputs carry every invariant
@@ -269,14 +270,14 @@ impl HostConfigFiles for FsHostConfigAdapter {
     command-line interface and the stdio MCP server. It sits in the infrastructure layer, which
     implements domain ports against SQLite, the filesystem, tree-sitter and git.
 
-    Algorithm: `FsHostConfigAdapter::write` reads its inputs, applies the bridge rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `FsHostConfigAdapter::write` creates directories and writes a file under the
+    repository root, so its result depends on that external state as well as on its arguments.
 
     External Operations:
     - `FsHostConfigAdapter::write` touches the filesystem under the workspace or cache root
 
-    Data Serialization: `FsHostConfigAdapter::write` maps between the in-memory domain values and
-    their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `FsHostConfigAdapter::write` derives its result from its inputs and the
+    external state it reads; it does not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - Check `let Some(parent) = full.parent()` and take the early branch when it holds.
@@ -294,8 +295,8 @@ impl HostConfigFiles for FsHostConfigAdapter {
     values; after a successful call the result satisfies the invariants of its type and the inputs
     are unchanged.
 
-    Performance: `FsHostConfigAdapter::write` cost is dominated by filesystem reads, which grow
-    linearly with the bytes it touches.
+    Performance: `FsHostConfigAdapter::write` cost is dominated by filesystem writes and atomic
+    rename, which grow linearly with the bytes it writes.
 
     Thread Safety: `FsHostConfigAdapter::write` takes `&self` and does not mutate shared state
     through it, so concurrent calls on a shared reference are as safe as the receiver type allows.
@@ -327,16 +328,43 @@ impl HostConfigFiles for FsHostConfigAdapter {
     */
     fn write(&self, path: &str, content: &str) -> Result<(), EngineError> {
         let full = FsSourceTreeAdapter::resolve(&self.root, path)?;
-        if let Some(parent) = full.parent() {
-            fs::create_dir_all(parent).map_err(|e| {
-                EngineError::internal(format!("cannot create {}: {e}", parent.display()))
-            })?;
+        let parent = full
+            .parent()
+            .ok_or_else(|| EngineError::validation(format!("`{path}` has no parent directory")))?;
+        fs::create_dir_all(parent).map_err(|e| {
+            EngineError::internal(format!("cannot create {}: {e}", parent.display()))
+        })?;
+        // Resolving again after the directories exist checks that no parent directory is a
+        // symlink leading out of the root.
+        let full = FsSourceTreeAdapter::resolve(&self.root, path)?;
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let file_name = full
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let tmp = parent.join(format!(".{file_name}.{}.{nanos}.tmp", std::process::id()));
+        // `create_new` refuses an existing path, so a planted file or symlink is never followed.
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)
+            .map_err(|e| EngineError::internal(format!("cannot create {}: {e}", tmp.display())))?;
+        if let Err(e) = file.write_all(content.as_bytes()) {
+            drop(file);
+            let _ = fs::remove_file(&tmp);
+            return Err(EngineError::internal(format!(
+                "cannot write {}: {e}",
+                tmp.display()
+            )));
         }
-        let tmp = full.with_extension("tmp-write");
-        fs::write(&tmp, content)
-            .map_err(|e| EngineError::internal(format!("cannot write {}: {e}", tmp.display())))?;
-        fs::rename(&tmp, &full)
-            .map_err(|e| EngineError::internal(format!("cannot replace {path}: {e}")))
+        drop(file);
+        fs::rename(&tmp, &full).map_err(|e| {
+            let _ = fs::remove_file(&tmp);
+            EngineError::internal(format!("cannot replace {path}: {e}"))
+        })
     }
 
     /*
@@ -345,22 +373,23 @@ impl HostConfigFiles for FsHostConfigAdapter {
     the command-line interface and the stdio MCP server. It sits in the infrastructure layer, which
     implements domain ports against SQLite, the filesystem, tree-sitter and git.
 
-    Algorithm: `FsHostConfigAdapter::detected` reads its inputs, applies the bridge rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `FsHostConfigAdapter::detected` checks the filesystem and the `PATH` environment
+    variable for the host, so its result depends on that external state as well as on its arguments.
 
     External Operations:
-    - `FsHostConfigAdapter::detected` performs no external operation; it works on values already in
-      memory
+    - `FsHostConfigAdapter::detected` checks the filesystem and the `PATH` environment variable for
+      the host
 
-    Data Serialization: `FsHostConfigAdapter::detected` maps between the in-memory domain values and
-    their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `FsHostConfigAdapter::detected` derives its result from its inputs and the
+    external state it reads; it does not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `FsHostConfigAdapter::detected` performs no runtime validation; typed inputs carry every
       invariant
 
     Side Effects:
-    - `FsHostConfigAdapter::detected` performs no I/O and changes no shared state
+    - `FsHostConfigAdapter::detected` checks the filesystem and the `PATH` environment variable for
+      the host
 
     Technical Errors:
     - `FsHostConfigAdapter::detected` raises no technical error of its own; it never returns
@@ -372,8 +401,8 @@ impl HostConfigFiles for FsHostConfigAdapter {
     well-typed values; after a successful call the result satisfies the invariants of its type and
     the inputs are unchanged.
 
-    Performance: `FsHostConfigAdapter::detected` runs in constant time apart from the allocation of
-    the value it returns.
+    Performance: The cost of `FsHostConfigAdapter::detected` is dominated by I/O: it checks the
+    filesystem and the `PATH` environment variable for the host.
 
     Thread Safety: `FsHostConfigAdapter::detected` takes `&self` and does not mutate shared state
     through it, so concurrent calls on a shared reference are as safe as the receiver type allows.

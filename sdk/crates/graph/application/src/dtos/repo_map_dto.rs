@@ -22,8 +22,8 @@ form field by field, without losing information on a round trip.
 Validation Rules: None. `MapEntry` performs no validation of its own.
 
 Usage Context:
-- called by the graph presentation layer when a request needs map entry
-- used in tests to exercise map entry without the full engine
+- called by the bridge `Engine` when a request needs map entry
+- not referenced directly by any test
 
 API Stability: `MapEntry` is public API of the graph application crate; changing its signature is a
 breaking change for its callers within the workspace.
@@ -77,8 +77,8 @@ form field by field, without losing information on a round trip.
 Validation Rules: None. `RepoMap` performs no validation of its own.
 
 Usage Context:
-- called by the graph presentation layer when a request needs repo map
-- used in tests to exercise repo map without the full engine
+- called by the bridge `Engine` when a request needs repo map
+- not referenced directly by any test
 
 API Stability: `RepoMap` is public API of the graph application crate; changing its signature is a
 breaking change for its callers within the workspace.
@@ -134,8 +134,8 @@ impl RepoMap {
     memory and compare the result directly.
 
     Usage Context:
-    - called by the graph presentation layer when a request needs to json
-    - used in tests to exercise to json without the full engine
+    - called by the bridge `Engine` when a request needs to json
+    - not referenced directly by any test
 
     Visibility: `RepoMap::to_json` is public API of the graph application crate; changing its
     signature is a breaking change for its callers within the workspace.

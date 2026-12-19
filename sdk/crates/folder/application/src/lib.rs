@@ -4,7 +4,7 @@
 Module Title: Folder Application Dtos
 
 Module Description: The `dtos` module declares `fold_result_dto`. It belongs to the folder module,
-which folds source files into token-budgeted outlines that an agent can expand back to the exact
+which folds source files into byte-budgeted outlines that an agent can expand back to the exact
 original text.
 
 Application Responsibility:
@@ -46,7 +46,7 @@ pub mod dtos;
 Module Title: Folder Application Orchestration
 
 Module Description: The `orchestration` module declares `services`. It belongs to the folder module,
-which folds source files into token-budgeted outlines that an agent can expand back to the exact
+which folds source files into byte-budgeted outlines that an agent can expand back to the exact
 original text.
 
 Application Responsibility:

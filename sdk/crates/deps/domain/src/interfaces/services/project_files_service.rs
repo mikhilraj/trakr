@@ -7,10 +7,10 @@ network access. It sits in the domain layer, which holds pure types and rules an
 This keeps the behaviour of `ProjectFiles` explicit for every caller in the deps module.
 
 Business Rules: `ProjectFiles` keeps the deps module rules in one place so every caller applies them
-the same way. `ProjectFiles` stays deterministic for the same inputs so repeated agent requests give
-the same answer. This keeps the behaviour of `ProjectFiles` explicit for every caller in the deps
-module. The deps module resolves lockfile-exact dependency versions and serves their documentation
-from local package caches without network access.
+the same way. `ProjectFiles` gives the same answer for the same inputs as long as the files, stores
+or processes behind it are unchanged. This keeps the behaviour of `ProjectFiles` explicit for every
+caller in the deps module. The deps module resolves lockfile-exact dependency versions and serves
+their documentation from local package caches without network access.
 
 Contract Guarantees:
 - `ProjectFiles` never returns a value that breaks the invariants of its own type
@@ -18,12 +18,12 @@ Contract Guarantees:
 
 Implementation Responsibilities:
 - `ProjectFiles` keeps the deps module rules in one place so every caller applies them the same way
-- `ProjectFiles` stays deterministic for the same inputs so repeated agent requests give the same
-  answer
+- `ProjectFiles` gives the same answer for the same inputs as long as the files, stores or processes
+  behind it are unchanged
 
 Usage Context:
 - called by the deps application services when a request needs project files
-- used in tests to exercise project files without the full engine
+- not referenced directly by any test
 
 Methods:
 - `read_text` - read text
@@ -48,18 +48,19 @@ pub trait ProjectFiles {
     documentation from local package caches without network access. It sits in the domain layer,
     which holds pure types and rules and performs no I/O.
 
-    Algorithm: `ProjectFiles::read_text` reads its inputs, applies the deps rules in a fixed order
-    and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `ProjectFiles::read_text` is a port method whose adapter reads a file under the
+    project root, so its result depends on that external state as well as on its arguments.
 
     Business Rules Applied: `ProjectFiles::read_text` keeps the deps module rules in one place so
-    every caller applies them the same way. `ProjectFiles::read_text` stays deterministic for the
-    same inputs so repeated agent requests give the same answer.
+    every caller applies them the same way. `ProjectFiles::read_text` gives the same answer for the
+    same inputs as long as the external state it reads is unchanged.
 
     Validation Steps: `ProjectFiles::read_text` performs no runtime validation of its own; the types
     of its inputs already carry every invariant it needs, so invalid values cannot reach it. This
     keeps the behaviour of `ProjectFiles::read_text` explicit for every caller in the deps module.
 
-    Side Effects: None. `ProjectFiles::read_text` is pure.
+    Side Effects: `ProjectFiles::read_text` is a port method whose adapter reads a file under the
+    project root.
 
     Domain Errors:
     - `EngineError` when the input or the underlying resource cannot satisfy the request
@@ -72,19 +73,19 @@ pub trait ProjectFiles {
     after a successful call the result satisfies the invariants of its type and the inputs are
     unchanged.
 
-    Performance: `ProjectFiles::read_text` runs in constant time apart from the allocation of the
-    value it returns.
+    Performance: The cost of `ProjectFiles::read_text` is dominated by I/O: it is a port method
+    whose adapter reads a file under the project root.
 
     Thread Safety: `ProjectFiles::read_text` takes `&self` and does not mutate shared state through
     it, so concurrent calls on a shared reference are as safe as the receiver type allows.
 
     Business Impact: `ProjectFiles::read_text` keeps the deps module rules in one place so every
-    caller applies them the same way. `ProjectFiles::read_text` stays deterministic for the same
-    inputs so repeated agent requests give the same answer.
+    caller applies them the same way. `ProjectFiles::read_text` gives the same answer for the same
+    inputs as long as the external state it reads is unchanged.
 
     Domain Standards: `ProjectFiles::read_text` keeps the deps module rules in one place so every
-    caller applies them the same way. `ProjectFiles::read_text` stays deterministic for the same
-    inputs so repeated agent requests give the same answer.
+    caller applies them the same way. `ProjectFiles::read_text` gives the same answer for the same
+    inputs as long as the external state it reads is unchanged.
 
     Parameters:
     - `path` - the path of type `&str`, borrowed for the duration of the call;

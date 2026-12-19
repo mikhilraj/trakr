@@ -4,14 +4,14 @@ use crate::models::value_objects::fold_region::FoldRegion;
 
 /*
 Description: Locates the definitions of a file (from its syntax tree). It belongs to the folder
-module, which folds source files into token-budgeted outlines that an agent can expand back to the
+module, which folds source files into byte-budgeted outlines that an agent can expand back to the
 exact original text. It sits in the domain layer, which holds pure types and rules and performs no
 I/O. This keeps the behaviour of `FoldRegionSource` explicit for every caller in the folder module.
 
 Business Rules: `FoldRegionSource` keeps the folder module rules in one place so every caller
 applies them the same way. `FoldRegionSource` stays deterministic for the same inputs so repeated
 agent requests give the same answer. This keeps the behaviour of `FoldRegionSource` explicit for
-every caller in the folder module. The folder module folds source files into token-budgeted outlines
+every caller in the folder module. The folder module folds source files into byte-budgeted outlines
 that an agent can expand back to the exact original text.
 
 Contract Guarantees:
@@ -26,7 +26,7 @@ Implementation Responsibilities:
 
 Usage Context:
 - called by the folder application services when a request needs fold region source
-- used in tests to exercise fold region source without the full engine
+- not referenced directly by any test
 
 Methods:
 - `regions` - regions
@@ -47,9 +47,9 @@ Related_tickets: N/A
 pub trait FoldRegionSource {
     /*
     Description: The method `FoldRegionSource::regions` computes the regions result from its
-    arguments. It belongs to the folder module, which folds source files into token-budgeted
-    outlines that an agent can expand back to the exact original text. It sits in the domain layer,
-    which holds pure types and rules and performs no I/O.
+    arguments. It belongs to the folder module, which folds source files into byte-budgeted outlines
+    that an agent can expand back to the exact original text. It sits in the domain layer, which
+    holds pure types and rules and performs no I/O.
 
     Algorithm: `FoldRegionSource::regions` reads its inputs, applies the folder rules in a fixed
     order and returns the first decisive result, so the outcome depends only on the inputs.
@@ -76,8 +76,8 @@ pub trait FoldRegionSource {
     values; after a successful call the result satisfies the invariants of its type and the inputs
     are unchanged.
 
-    Performance: `FoldRegionSource::regions` runs in constant time apart from the allocation of the
-    value it returns.
+    Performance: `FoldRegionSource::regions` runs in time linear in the length of the source file
+    it parses with tree-sitter.
 
     Thread Safety: `FoldRegionSource::regions` takes `&self` and does not mutate shared state
     through it, so concurrent calls on a shared reference are as safe as the receiver type allows.

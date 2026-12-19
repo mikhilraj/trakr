@@ -187,8 +187,8 @@ impl LockedPackage {
     - `LockedPackage::matches_name` never returns a value that breaks the invariants of its own type
     - `LockedPackage::matches_name` leaves its inputs unchanged when it refuses a request
 
-    Performance Considerations: `LockedPackage::matches_name` runs in constant time apart from the
-    allocation of the value it returns.
+    Performance Considerations: `LockedPackage::matches_name` runs in time linear in the size of its
+    inputs and allocates only the values it returns.
 
     Thread Safety: `LockedPackage::matches_name` takes `&self` and does not mutate shared state
     through it, so concurrent calls on a shared reference are as safe as the receiver type allows.

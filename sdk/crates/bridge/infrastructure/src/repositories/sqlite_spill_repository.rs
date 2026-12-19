@@ -81,14 +81,14 @@ impl SqliteSpillRepository {
     through the command-line interface and the stdio MCP server. It sits in the infrastructure
     layer, which implements domain ports against SQLite, the filesystem, tree-sitter and git.
 
-    Algorithm: `SqliteSpillRepository::open` reads its inputs, applies the bridge rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `SqliteSpillRepository::open` creates the cache directory and opens or creates the
+    local SQLite database, so its result depends on that external state as well as on its arguments.
 
     Database Operations:
     - `SqliteSpillRepository::open` reads or writes rows in the local SQLite index
 
-    Data Mapping: `SqliteSpillRepository::open` maps between the in-memory domain values and their
-    stored or wire form field by field, without losing information on a round trip.
+    Data Mapping: `SqliteSpillRepository::open` derives its result from its inputs and the external
+    state it reads; it does not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `SqliteSpillRepository::open` performs no runtime validation; typed inputs carry every
@@ -153,8 +153,8 @@ impl SpillRepository for SqliteSpillRepository {
     interface and the stdio MCP server. It sits in the infrastructure layer, which implements domain
     ports against SQLite, the filesystem, tree-sitter and git.
 
-    Algorithm: `SqliteSpillRepository::save` reads its inputs, applies the bridge rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `SqliteSpillRepository::save` writes rows to the local SQLite database inside one
+    transaction, so its result depends on that external state as well as on its arguments.
 
     Database Operations:
     - `SqliteSpillRepository::save` reads or writes rows in the local SQLite index
@@ -252,8 +252,8 @@ impl SpillRepository for SqliteSpillRepository {
     the stdio MCP server. It sits in the infrastructure layer, which implements domain ports against
     SQLite, the filesystem, tree-sitter and git.
 
-    Algorithm: `SqliteSpillRepository::search` reads its inputs, applies the bridge rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `SqliteSpillRepository::search` reads rows from the local SQLite database, so its
+    result depends on that external state as well as on its arguments.
 
     Database Operations:
     - `SqliteSpillRepository::search` reads or writes rows in the local SQLite index
@@ -350,8 +350,8 @@ impl SpillRepository for SqliteSpillRepository {
     the command-line interface and the stdio MCP server. It sits in the infrastructure layer, which
     implements domain ports against SQLite, the filesystem, tree-sitter and git.
 
-    Algorithm: `SqliteSpillRepository::page` reads its inputs, applies the bridge rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `SqliteSpillRepository::page` reads rows from the local SQLite database, so its
+    result depends on that external state as well as on its arguments.
 
     Database Operations:
     - `SqliteSpillRepository::page` reads or writes rows in the local SQLite index

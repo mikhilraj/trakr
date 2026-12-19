@@ -7,10 +7,10 @@ domain layer, which holds pure types and rules and performs no I/O. This keeps t
 `Diagnostics` explicit for every caller in the bridge module.
 
 Business Rules: `Diagnostics` keeps the bridge module rules in one place so every caller applies
-them the same way. `Diagnostics` stays deterministic for the same inputs so repeated agent requests
-give the same answer. This keeps the behaviour of `Diagnostics` explicit for every caller in the
-bridge module. The bridge module exposes the engine to coding agents through the command-line
-interface and the stdio MCP server.
+them the same way. `Diagnostics` gives the same answer for the same inputs as long as the files,
+stores or processes behind it are unchanged. This keeps the behaviour of `Diagnostics` explicit for
+every caller in the bridge module. The bridge module exposes the engine to coding agents through the
+command-line interface and the stdio MCP server.
 
 Contract Guarantees:
 - `Diagnostics` never returns a value that breaks the invariants of its own type
@@ -18,12 +18,12 @@ Contract Guarantees:
 
 Implementation Responsibilities:
 - `Diagnostics` keeps the bridge module rules in one place so every caller applies them the same way
-- `Diagnostics` stays deterministic for the same inputs so repeated agent requests give the same
-  answer
+- `Diagnostics` gives the same answer for the same inputs as long as the files, stores or processes
+  behind it are unchanged
 
 Usage Context:
 - called by the bridge application services when a request needs diagnostics
-- used in tests to exercise diagnostics without the full engine
+- not referenced directly by any test
 
 Methods:
 - `run` - run
@@ -47,18 +47,19 @@ pub trait Diagnostics {
     which exposes the engine to coding agents through the command-line interface and the stdio MCP
     server. It sits in the domain layer, which holds pure types and rules and performs no I/O.
 
-    Algorithm: `Diagnostics::run` reads its inputs, applies the bridge rules in a fixed order and
-    returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `Diagnostics::run` is a port method whose adapter starts child processes and reads
+    local files, so its result depends on that external state as well as on its arguments.
 
     Business Rules Applied: `Diagnostics::run` keeps the bridge module rules in one place so every
-    caller applies them the same way. `Diagnostics::run` stays deterministic for the same inputs so
-    repeated agent requests give the same answer.
+    caller applies them the same way. `Diagnostics::run` gives the same answer for the same inputs
+    as long as the external state it reads is unchanged.
 
     Validation Steps: `Diagnostics::run` performs no runtime validation of its own; the types of its
     inputs already carry every invariant it needs, so invalid values cannot reach it. This keeps the
     behaviour of `Diagnostics::run` explicit for every caller in the bridge module.
 
-    Side Effects: None. `Diagnostics::run` is pure.
+    Side Effects: `Diagnostics::run` is a port method whose adapter starts child processes and reads
+    local files.
 
     Domain Errors: None. `Diagnostics::run` is infallible and returns no `Result`.
 
@@ -68,19 +69,19 @@ pub trait Diagnostics {
     Post-conditions: Before the call the inputs of `Diagnostics::run` are well-typed values; after a
     successful call the result satisfies the invariants of its type and the inputs are unchanged.
 
-    Performance: `Diagnostics::run` runs in constant time apart from the allocation of the value it
-    returns.
+    Performance: The cost of `Diagnostics::run` is dominated by I/O: it is a port method whose
+    adapter starts child processes and reads local files.
 
     Thread Safety: `Diagnostics::run` takes `&self` and does not mutate shared state through it, so
     concurrent calls on a shared reference are as safe as the receiver type allows.
 
     Business Impact: `Diagnostics::run` keeps the bridge module rules in one place so every caller
-    applies them the same way. `Diagnostics::run` stays deterministic for the same inputs so
-    repeated agent requests give the same answer.
+    applies them the same way. `Diagnostics::run` gives the same answer for the same inputs as long
+    as the external state it reads is unchanged.
 
     Domain Standards: `Diagnostics::run` keeps the bridge module rules in one place so every caller
-    applies them the same way. `Diagnostics::run` stays deterministic for the same inputs so
-    repeated agent requests give the same answer.
+    applies them the same way. `Diagnostics::run` gives the same answer for the same inputs as long
+    as the external state it reads is unchanged.
 
     Parameters: None. `Diagnostics::run` takes no arguments besides the `&self` receiver.
 

@@ -8,22 +8,22 @@ use crate::dtos::fold_result_dto::{ExpandResult, ExpandedRegion};
 
 /*
 Purpose: `FoldApplicationService` is the fold application service type of the folder application
-layer. It belongs to the folder module, which folds source files into token-budgeted outlines that
-an agent can expand back to the exact original text. It sits in the application layer, which
+layer. It belongs to the folder module, which folds source files into byte-budgeted outlines that an
+agent can expand back to the exact original text. It sits in the application layer, which
 orchestrates domain rules and ports into use cases without touching storage directly. This keeps the
 behaviour of `FoldApplicationService` explicit for every caller in the folder module. The folder
-module folds source files into token-budgeted outlines that an agent can expand back to the exact
+module folds source files into byte-budgeted outlines that an agent can expand back to the exact
 original text.
 
 Use Case Responsibilities:
 - `FoldApplicationService` keeps the folder module rules in one place so every caller applies them
   the same way
-- `FoldApplicationService` stays deterministic for the same inputs so repeated agent requests give
-  the same answer
+- `FoldApplicationService` gives the same answer for the same inputs as long as the files, stores or
+  processes behind it are unchanged
 
-Domain Coordination: `FoldApplicationService` reads its inputs, applies the folder rules in a fixed
-order and returns the first decisive result, so the outcome depends only on the inputs. This keeps
-the behaviour of `FoldApplicationService` explicit for every caller in the folder module.
+Domain Coordination: `FoldApplicationService` combines its inputs with the state read through its
+ports or handles, so results depend on that state as well as on the inputs. This keeps the behaviour
+of `FoldApplicationService` explicit for every caller in the folder module.
 
 Infrastructure Dependencies:
 - `folder_domain` - a crate this file imports
@@ -33,12 +33,12 @@ Infrastructure Dependencies:
 - `store` - the store, stored as `Box<dyn FoldRepository>`
 
 Workflow Description: `FoldApplicationService` is the fold application service type of the folder
-application layer. It belongs to the folder module, which folds source files into token-budgeted
+application layer. It belongs to the folder module, which folds source files into byte-budgeted
 outlines that an agent can expand back to the exact original text. It sits in the application layer,
 which orchestrates domain rules and ports into use cases without touching storage directly.
 
-Transaction Management: `FoldApplicationService` opens no transaction; it performs no persistence of
-its own and works on values already loaded.
+Transaction Management: `FoldApplicationService` opens no transaction itself; the repositories
+behind its ports own any transaction.
 
 Error Handling: `FoldApplicationService` itself has no failure mode; the operations that use it
 return `Result` values with the engine error codes. This keeps the behaviour of
@@ -46,18 +46,18 @@ return `Result` values with the engine error codes. This keeps the behaviour of
 
 Input Validation: None. `FoldApplicationService` performs no validation of its own.
 
-Output Transformation: `FoldApplicationService` maps between the in-memory domain values and their
-stored or wire form field by field, without losing information on a round trip.
+Output Transformation: `FoldApplicationService` derives its result from its inputs; it does not
+convert between a stored or wire form and domain values.
 
 Thread Safety: `FoldApplicationService` holds plain owned data with no interior mutability, so it is
 `Send` and `Sync` whenever its fields are and can be shared by reference safely.
 
-Testing Support: `FoldApplicationService` needs no live service to test; tests build its inputs in
-memory and compare the result directly. This keeps the behaviour of `FoldApplicationService`
-explicit for every caller in the folder module.
+Testing Support: `FoldApplicationService` needs no network service; tests drive it against a
+temporary directory or in-memory port implementations. This keeps the behaviour of
+`FoldApplicationService` explicit for every caller in the folder module.
 
 Usage Context:
-- called by the folder presentation layer when a request needs fold application service
+- called by the bridge `Engine` when a request needs fold application service
 - used in tests to exercise fold application service without the full engine
 
 Fields: `FoldApplicationService` has `regions` (`Box<dyn FoldRegionSource>`), `files` (`Box<dyn
@@ -87,7 +87,7 @@ pub struct FoldApplicationService {
 impl FoldApplicationService {
     /*
     Purpose: The method `FoldApplicationService::new` constructs a new value. It belongs to the
-    folder module, which folds source files into token-budgeted outlines that an agent can expand
+    folder module, which folds source files into byte-budgeted outlines that an agent can expand
     back to the exact original text. It sits in the application layer, which orchestrates domain
     rules and ports into use cases without touching storage directly.
 
@@ -99,7 +99,7 @@ impl FoldApplicationService {
     Workflow Orchestration: `FoldApplicationService::new` reads its inputs, applies the folder rules
     in a fixed order and returns the first decisive result, so the outcome depends only on the
     inputs. This keeps the behaviour of `FoldApplicationService::new` explicit for every caller in
-    the folder module. The folder module folds source files into token-budgeted outlines that an
+    the folder module. The folder module folds source files into byte-budgeted outlines that an
     agent can expand back to the exact original text.
 
     Domain Coordination: `FoldApplicationService::new` reads its inputs, applies the folder rules in
@@ -142,7 +142,7 @@ impl FoldApplicationService {
     `FoldApplicationService::new` explicit for every caller in the folder module.
 
     Usage Context:
-    - called by the folder presentation layer when a request needs new
+    - called by the bridge `Engine` when a request needs new
     - used in tests to exercise new without the full engine
 
     Visibility: `FoldApplicationService::new` is public API of the folder application crate;
@@ -185,25 +185,26 @@ impl FoldApplicationService {
 
     /*
     Purpose: Folds `path` to `budget`, keeping `targets` and their direct neighbors verbatim. It
-    belongs to the folder module, which folds source files into token-budgeted outlines that an
-    agent can expand back to the exact original text. It sits in the application layer, which
-    orchestrates domain rules and ports into use cases without touching storage directly.
+    belongs to the folder module, which folds source files into byte-budgeted outlines that an agent
+    can expand back to the exact original text. It sits in the application layer, which orchestrates
+    domain rules and ports into use cases without touching storage directly.
 
     Parameters:
     - `path` - the path of type `&str`, borrowed for the duration of the call
     - `targets` - the targets of type `&[String]`, borrowed for the duration of the call
     - `budget` - the budget of type `ByteBudget`, taken by value
 
-    Workflow Orchestration: `FoldApplicationService::fold` reads its inputs, applies the folder
-    rules in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `FoldApplicationService::fold` explicit for every caller in
-    the folder module. The folder module folds source files into token-budgeted outlines that an
-    agent can expand back to the exact original text.
+    Workflow Orchestration: `FoldApplicationService::fold` reads the file through the
+    `WorkspaceFiles` port and saves the fold through the `FoldRepository` port, so its result
+    depends on that external state as well as on its arguments. This keeps the behaviour of
+    `FoldApplicationService::fold` explicit for every caller in the folder module. The folder module
+    folds source files into byte-budgeted outlines that an agent can expand back to the exact
+    original text.
 
-    Domain Coordination: `FoldApplicationService::fold` reads its inputs, applies the folder rules
-    in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `FoldApplicationService::fold` explicit for every caller in
-    the folder module.
+    Domain Coordination: `FoldApplicationService::fold` reads the file through the `WorkspaceFiles`
+    port and saves the fold through the `FoldRepository` port, so its result depends on that
+    external state as well as on its arguments. This keeps the behaviour of
+    `FoldApplicationService::fold` explicit for every caller in the folder module.
 
     Infrastructure Coordination:
     - `FoldApplicationService::fold` reads or writes rows in the local SQLite index
@@ -220,7 +221,7 @@ impl FoldApplicationService {
 
     Side Effects: `FoldApplicationService::fold` reads or writes rows in the local SQLite index.
     This keeps the behaviour of `FoldApplicationService::fold` explicit for every caller in the
-    folder module. The folder module folds source files into token-budgeted outlines that an agent
+    folder module. The folder module folds source files into byte-budgeted outlines that an agent
     can expand back to the exact original text.
 
     Error Handling: `FoldApplicationService::fold` reports every failure as `EngineError` inside the
@@ -236,12 +237,13 @@ impl FoldApplicationService {
     The receiver may own a SQLite connection, which is `Send` but not `Sync`, so callers share it
     within one thread only.
 
-    Testing Support: `FoldApplicationService::fold` needs no live service to test; tests build its
-    inputs in memory and compare the result directly. This keeps the behaviour of
-    `FoldApplicationService::fold` explicit for every caller in the folder module.
+    Testing Support: `FoldApplicationService::fold` needs no network service, but it reads the file
+    through the `WorkspaceFiles` port and saves the fold through the `FoldRepository` port, so tests
+    drive it against a temporary directory or in-memory port implementations. This keeps the
+    behaviour of `FoldApplicationService::fold` explicit for every caller in the folder module.
 
     Usage Context:
-    - called by the folder presentation layer when a request needs fold
+    - called by the bridge `Engine` when a request needs fold
     - used in tests to exercise fold without the full engine
 
     Visibility: `FoldApplicationService::fold` is public API of the folder application crate;
@@ -252,10 +254,10 @@ impl FoldApplicationService {
     Generics: None. No generic parameters.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
-    Decision Order: `FoldApplicationService::fold` reads its inputs, applies the folder rules in a
-    fixed order and returns the first decisive result, so the outcome depends only on the inputs.
-    This keeps the behaviour of `FoldApplicationService::fold` explicit for every caller in the
-    folder module.
+    Decision Order: `FoldApplicationService::fold` reads the file through the `WorkspaceFiles` port
+    and saves the fold through the `FoldRepository` port, so its result depends on that external
+    state as well as on its arguments. This keeps the behaviour of `FoldApplicationService::fold`
+    explicit for every caller in the folder module.
 
     Budget Enforcement: `FoldApplicationService::fold` respects the byte budget passed down from the
     request and never renders more output than that budget allows. This keeps the behaviour of
@@ -302,30 +304,29 @@ impl FoldApplicationService {
     /*
     Purpose: Restores folds by id, or every stub found in `text`. Fails with `FOLD_STALE` when the
     file no longer matches the version that was folded. It belongs to the folder module, which folds
-    source files into token-budgeted outlines that an agent can expand back to the exact original
+    source files into byte-budgeted outlines that an agent can expand back to the exact original
     text.
 
     Parameters:
     - `ids` - the ids of type `&[String]`, borrowed for the duration of the call
     - `text` - the text of type `Option<&str>`, taken by value
 
-    Workflow Orchestration: `FoldApplicationService::expand` reads its inputs, applies the folder
-    rules in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `FoldApplicationService::expand` explicit for every caller
-    in the folder module. The folder module folds source files into token-budgeted outlines that an
-    agent can expand back to the exact original text.
+    Workflow Orchestration: `FoldApplicationService::expand` reads saved folds through the
+    `FoldRepository` port, so its result depends on that external state as well as on its arguments.
+    This keeps the behaviour of `FoldApplicationService::expand` explicit for every caller in the
+    folder module. The folder module folds source files into byte-budgeted outlines that an agent
+    can expand back to the exact original text.
 
-    Domain Coordination: `FoldApplicationService::expand` reads its inputs, applies the folder rules
-    in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `FoldApplicationService::expand` explicit for every caller
-    in the folder module.
+    Domain Coordination: `FoldApplicationService::expand` reads saved folds through the
+    `FoldRepository` port, so its result depends on that external state as well as on its arguments.
+    This keeps the behaviour of `FoldApplicationService::expand` explicit for every caller in the
+    folder module.
 
     Infrastructure Coordination:
-    - `FoldApplicationService::expand` performs no external operation; it works on values already in
-      memory
+    - `FoldApplicationService::expand` reads saved folds through the `FoldRepository` port
 
-    Transaction Management: `FoldApplicationService::expand` opens no transaction; it performs no
-    persistence of its own and works on values already loaded.
+    Transaction Management: `FoldApplicationService::expand` opens no transaction itself; any
+    persistence happens behind the port it calls, which owns its own transaction handling.
 
     Input Validation: Check `ids.is_empty()` and take the early branch when it holds. Check
     `ids.is_empty()` and take the early branch when it holds. Check `current !=
@@ -335,10 +336,9 @@ impl FoldApplicationService {
     `EngineError` when the operation is refused. The caller owns the returned value and may keep it
     after `FoldApplicationService::expand` ends. No partially built value is ever returned.
 
-    Side Effects: `FoldApplicationService::expand` performs no I/O, touches no global state and
-    leaves its arguments unchanged, so calling it twice with the same input gives the same result.
-    This keeps the behaviour of `FoldApplicationService::expand` explicit for every caller in the
-    folder module.
+    Side Effects: `FoldApplicationService::expand` reads saved folds through the `FoldRepository`
+    port, so its result also depends on that external state. This keeps the behaviour of
+    `FoldApplicationService::expand` explicit for every caller in the folder module.
 
     Error Handling: `FoldApplicationService::expand` reports every failure as `EngineError` inside
     the returned `Result` and never panics on bad input; callers match on the error code to decide
@@ -351,12 +351,13 @@ impl FoldApplicationService {
     Thread Safety: `FoldApplicationService::expand` takes `&self` and does not mutate shared state
     through it, so concurrent calls on a shared reference are as safe as the receiver type allows.
 
-    Testing Support: `FoldApplicationService::expand` needs no live service to test; tests build its
-    inputs in memory and compare the result directly. This keeps the behaviour of
-    `FoldApplicationService::expand` explicit for every caller in the folder module.
+    Testing Support: `FoldApplicationService::expand` needs no network service, but it reads saved
+    folds through the `FoldRepository` port, so tests drive it against a temporary directory or
+    in-memory port implementations. This keeps the behaviour of `FoldApplicationService::expand`
+    explicit for every caller in the folder module.
 
     Usage Context:
-    - called by the folder presentation layer when a request needs expand
+    - called by the bridge `Engine` when a request needs expand
     - used in tests to exercise expand without the full engine
 
     Visibility: `FoldApplicationService::expand` is public API of the folder application crate;
@@ -367,10 +368,9 @@ impl FoldApplicationService {
     Generics: None. No generic parameters.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
-    Decision Order: `FoldApplicationService::expand` reads its inputs, applies the folder rules in a
-    fixed order and returns the first decisive result, so the outcome depends only on the inputs.
-    This keeps the behaviour of `FoldApplicationService::expand` explicit for every caller in the
-    folder module.
+    Decision Order: `FoldApplicationService::expand` reads saved folds through the `FoldRepository`
+    port, so its result depends on that external state as well as on its arguments. This keeps the
+    behaviour of `FoldApplicationService::expand` explicit for every caller in the folder module.
 
     Budget Enforcement: `FoldApplicationService::expand` respects the byte budget passed down from
     the request and never renders more output than that budget allows. This keeps the behaviour of

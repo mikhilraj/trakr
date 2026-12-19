@@ -10,49 +10,6 @@ use bridge_infrastructure::{FsHostConfigAdapter, SqliteSpillRepository};
 /// Parallel tests may read the same clock tick; the counter keeps their directories apart.
 static NEXT_DIR: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-/*
-Purpose: Test `temp_dir` checks that temp dir. It belongs to the bridge module, which exposes the
-engine to coding agents through the command-line interface and the stdio MCP server. It sits in the
-integration test suite, which drives the public crate API end to end.
-
-Parameters:
-- `tag` - the tag of type `&str`, borrowed for the duration of the call
-
-Transformation Logic: `temp_dir` maps between the in-memory domain values and their stored or wire
-form field by field, without losing information on a round trip. This keeps the behaviour of
-`temp_dir` explicit for every caller in the bridge module.
-
-Return Value: `PathBuf`, owned by the caller. The caller owns the returned value and may keep it
-after `temp_dir` ends. No partially built value is ever returned.
-
-Error Handling: `temp_dir` has no failure path that returns an error; inputs that cannot be handled
-fall back to a well-defined default value. This keeps the behaviour of `temp_dir` explicit for every
-caller in the bridge module.
-
-Side Effects: `temp_dir` touches the filesystem under the workspace or cache root.
-
-Thread Safety: `temp_dir` is a free function that keeps no global or static mutable state, so it is
-safe to call from several threads at once with independent arguments.
-
-Usage Context:
-- called by the bridge application services when a request needs temp dir
-- used in tests to exercise temp dir without the full engine
-
-Panics: `temp_dir` calls `unwrap` only on values whose presence an earlier step already guarantees,
-so the panic marks a broken internal invariant rather than bad input.
-
-Generics: None. No generic parameters.
-Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-Created_on: 19th-Dec-2026
-Created_by: Rusty
-Updated_on: N/A
-Updated_by: N/A
-Reviewed_by: Tyler (Senior Domain Architect)
-Review_date: 19th-Dec-2026
-Domain_expert: Sonny (Domain Expert)
-Related_tickets: N/A
-*/
 fn temp_dir(tag: &str) -> PathBuf {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -67,47 +24,6 @@ fn temp_dir(tag: &str) -> PathBuf {
     dir
 }
 
-/*
-Purpose: Test `big_output` checks that big output. It belongs to the bridge module, which exposes
-the engine to coding agents through the command-line interface and the stdio MCP server. It sits in
-the integration test suite, which drives the public crate API end to end.
-
-Parameters: None. `big_output` takes no arguments.
-
-Transformation Logic: `big_output` maps between the in-memory domain values and their stored or wire
-form field by field, without losing information on a round trip. This keeps the behaviour of
-`big_output` explicit for every caller in the bridge module.
-
-Return Value: `String`, owned by the caller. The caller owns the returned value and may keep it
-after `big_output` ends. No partially built value is ever returned.
-
-Error Handling: `big_output` has no failure path that returns an error; inputs that cannot be
-handled fall back to a well-defined default value. This keeps the behaviour of `big_output` explicit
-for every caller in the bridge module.
-
-Side Effects: None. `big_output` is pure.
-
-Thread Safety: `big_output` is a free function that keeps no global or static mutable state, so it
-is safe to call from several threads at once with independent arguments.
-
-Usage Context:
-- called by the bridge application services when a request needs big output
-- used in tests to exercise big output without the full engine
-
-Panics: None. `big_output` does not panic.
-
-Generics: None. No generic parameters.
-Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-Created_on: 19th-Dec-2026
-Created_by: Rusty
-Updated_on: N/A
-Updated_by: N/A
-Reviewed_by: Tyler (Senior Domain Architect)
-Review_date: 19th-Dec-2026
-Domain_expert: Sonny (Domain Expert)
-Related_tickets: N/A
-*/
 fn big_output() -> String {
     (0..2000)
         .map(|i| {
@@ -120,52 +36,6 @@ fn big_output() -> String {
         .collect()
 }
 
-/*
-Purpose: Test `spills_pages_and_searches_with_fts5` checks that spills pages and searches with fts5.
-It belongs to the bridge module, which exposes the engine to coding agents through the command-line
-interface and the stdio MCP server. It sits in the integration test suite, which drives the public
-crate API end to end.
-
-Parameters: None. `spills_pages_and_searches_with_fts5` takes no arguments.
-
-Transformation Logic: `spills_pages_and_searches_with_fts5` maps between the in-memory domain values
-and their stored or wire form field by field, without losing information on a round trip. This keeps
-the behaviour of `spills_pages_and_searches_with_fts5` explicit for every caller in the bridge
-module.
-
-Return Value: None. `spills_pages_and_searches_with_fts5` returns unit and reports its outcome
-through its side effects.
-
-Error Handling: `spills_pages_and_searches_with_fts5` has no failure path that returns an error;
-inputs that cannot be handled fall back to a well-defined default value. This keeps the behaviour of
-`spills_pages_and_searches_with_fts5` explicit for every caller in the bridge module.
-
-Side Effects: `spills_pages_and_searches_with_fts5` touches the filesystem under the workspace or
-cache root.
-
-Thread Safety: `spills_pages_and_searches_with_fts5` is a free function that keeps no global or
-static mutable state, so it is safe to call from several threads at once with independent arguments.
-
-Usage Context:
-- called by the bridge application services when a request needs spills pages and searches with fts5
-- used in tests to exercise spills pages and searches with fts5 without the full engine
-
-Panics: `spills_pages_and_searches_with_fts5` calls `unwrap`, an assertion macro only on values
-whose presence an earlier step already guarantees, so the panic marks a broken internal invariant
-rather than bad input.
-
-Generics: None. No generic parameters.
-Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-Created_on: 19th-Dec-2026
-Created_by: Rusty
-Updated_on: N/A
-Updated_by: N/A
-Reviewed_by: Tyler (Senior Domain Architect)
-Review_date: 19th-Dec-2026
-Domain_expert: Sonny (Domain Expert)
-Related_tickets: N/A
-*/
 #[test]
 fn spills_pages_and_searches_with_fts5() {
     let root = temp_dir("spill");
@@ -247,55 +117,6 @@ fn spills_pages_and_searches_with_fts5() {
     fs::remove_dir_all(&root).unwrap();
 }
 
-/*
-Purpose: Test `saving_the_same_output_twice_is_idempotent` checks that saving the same output twice
-is idempotent. It belongs to the bridge module, which exposes the engine to coding agents through
-the command-line interface and the stdio MCP server. It sits in the integration test suite, which
-drives the public crate API end to end.
-
-Parameters: None. `saving_the_same_output_twice_is_idempotent` takes no arguments.
-
-Transformation Logic: `saving_the_same_output_twice_is_idempotent` maps between the in-memory domain
-values and their stored or wire form field by field, without losing information on a round trip.
-This keeps the behaviour of `saving_the_same_output_twice_is_idempotent` explicit for every caller
-in the bridge module.
-
-Return Value: None. `saving_the_same_output_twice_is_idempotent` returns unit and reports its
-outcome through its side effects.
-
-Error Handling: `saving_the_same_output_twice_is_idempotent` has no failure path that returns an
-error; inputs that cannot be handled fall back to a well-defined default value. This keeps the
-behaviour of `saving_the_same_output_twice_is_idempotent` explicit for every caller in the bridge
-module.
-
-Side Effects: `saving_the_same_output_twice_is_idempotent` touches the filesystem under the
-workspace or cache root.
-
-Thread Safety: `saving_the_same_output_twice_is_idempotent` is a free function that keeps no global
-or static mutable state, so it is safe to call from several threads at once with independent
-arguments.
-
-Usage Context:
-- called by the bridge application services when a request needs saving the same output twice is
-  idempotent
-- used in tests to exercise saving the same output twice is idempotent without the full engine
-
-Panics: `saving_the_same_output_twice_is_idempotent` calls `unwrap`, an assertion macro only on
-values whose presence an earlier step already guarantees, so the panic marks a broken internal
-invariant rather than bad input.
-
-Generics: None. No generic parameters.
-Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-Created_on: 19th-Dec-2026
-Created_by: Rusty
-Updated_on: N/A
-Updated_by: N/A
-Reviewed_by: Tyler (Senior Domain Architect)
-Review_date: 19th-Dec-2026
-Domain_expert: Sonny (Domain Expert)
-Related_tickets: N/A
-*/
 #[test]
 fn saving_the_same_output_twice_is_idempotent() {
     let root = temp_dir("idem");
@@ -312,56 +133,6 @@ fn saving_the_same_output_twice_is_idempotent() {
     fs::remove_dir_all(&root).unwrap();
 }
 
-/*
-Purpose: Test `host_config_files_are_written_atomically_under_the_root` checks that host config
-files are written atomically under the root. It belongs to the bridge module, which exposes the
-engine to coding agents through the command-line interface and the stdio MCP server. It sits in the
-integration test suite, which drives the public crate API end to end.
-
-Parameters: None. `host_config_files_are_written_atomically_under_the_root` takes no arguments.
-
-Transformation Logic: `host_config_files_are_written_atomically_under_the_root` maps between the
-in-memory domain values and their stored or wire form field by field, without losing information on
-a round trip. This keeps the behaviour of `host_config_files_are_written_atomically_under_the_root`
-explicit for every caller in the bridge module.
-
-Return Value: None. `host_config_files_are_written_atomically_under_the_root` returns unit and
-reports its outcome through its side effects.
-
-Error Handling: `host_config_files_are_written_atomically_under_the_root` has no failure path that
-returns an error; inputs that cannot be handled fall back to a well-defined default value. This
-keeps the behaviour of `host_config_files_are_written_atomically_under_the_root` explicit for every
-caller in the bridge module.
-
-Side Effects: `host_config_files_are_written_atomically_under_the_root` touches the filesystem under
-the workspace or cache root.
-
-Thread Safety: `host_config_files_are_written_atomically_under_the_root` is a free function that
-keeps no global or static mutable state, so it is safe to call from several threads at once with
-independent arguments.
-
-Usage Context:
-- called by the bridge application services when a request needs host config files are written
-  atomically under the root
-- used in tests to exercise host config files are written atomically under the root without the full
-  engine
-
-Panics: `host_config_files_are_written_atomically_under_the_root` calls `unwrap`, an assertion macro
-only on values whose presence an earlier step already guarantees, so the panic marks a broken
-internal invariant rather than bad input.
-
-Generics: None. No generic parameters.
-Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-Created_on: 19th-Dec-2026
-Created_by: Rusty
-Updated_on: N/A
-Updated_by: N/A
-Reviewed_by: Tyler (Senior Domain Architect)
-Review_date: 19th-Dec-2026
-Domain_expert: Sonny (Domain Expert)
-Related_tickets: N/A
-*/
 #[test]
 fn host_config_files_are_written_atomically_under_the_root() {
     let root = temp_dir("host");
@@ -378,4 +149,50 @@ fn host_config_files_are_written_atomically_under_the_root() {
     assert!(files.write("../outside.json", "{}").is_err());
     fs::remove_dir_all(&root).unwrap();
     fs::remove_dir_all(&home).unwrap();
+}
+
+#[test]
+fn host_config_writes_leave_no_temporary_file_and_refuse_absolute_paths() {
+    let root = temp_dir("host-tmp");
+    let files = FsHostConfigAdapter::new(&root, None);
+    files.write(".cursor/mcp.json", "{\"a\":1}\n").unwrap();
+    files.write(".cursor/mcp.json", "{\"a\":2}\n").unwrap();
+    let names: Vec<String> = fs::read_dir(root.join(".cursor"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(names, vec!["mcp.json".to_string()]);
+    assert!(files.write("/etc/passwd", "x").is_err());
+    assert!(files.write("../../etc/passwd", "x").is_err());
+    assert!(files.read("/etc/passwd").is_err());
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn host_config_refuses_symlinks_that_escape_the_root() {
+    let root = temp_dir("host-link");
+    let outside = temp_dir("host-outside");
+    fs::write(outside.join("secret.json"), "secret").unwrap();
+    // A parent directory that is a symlink out of the root.
+    std::os::unix::fs::symlink(&outside, root.join(".cursor")).unwrap();
+    // A file that is a symlink out of the root, and one that dangles out of it.
+    std::os::unix::fs::symlink(outside.join("secret.json"), root.join(".mcp.json")).unwrap();
+    std::os::unix::fs::symlink(outside.join("new.json"), root.join("dangling.json")).unwrap();
+    let files = FsHostConfigAdapter::new(&root, None);
+    assert!(files.write(".cursor/mcp.json", "{}").is_err());
+    assert!(files.write(".cursor/deeper/mcp.json", "{}").is_err());
+    assert!(files.read(".cursor/secret.json").is_err());
+    assert!(files.read(".mcp.json").is_err());
+    assert!(files.write(".mcp.json", "{}").is_err());
+    assert!(files.write("dangling.json", "{}").is_err());
+    assert_eq!(
+        fs::read_to_string(outside.join("secret.json")).unwrap(),
+        "secret"
+    );
+    assert!(!outside.join("mcp.json").exists());
+    assert!(!outside.join("deeper").exists());
+    assert!(!outside.join("new.json").exists());
+    fs::remove_dir_all(&root).unwrap();
+    fs::remove_dir_all(&outside).unwrap();
 }

@@ -2,7 +2,7 @@
 Module Title: Folder Domain Aggregates
 
 Module Description: The `aggregates` module declares `fold_plan`. It belongs to the folder module,
-which folds source files into token-budgeted outlines that an agent can expand back to the exact
+which folds source files into byte-budgeted outlines that an agent can expand back to the exact
 original text. It sits in the domain layer, which holds pure types and rules and performs no I/O.
 
 Domain Responsibility:
@@ -36,7 +36,7 @@ pub mod aggregates;
 Module Title: Folder Domain Entities
 
 Module Description: The `entities` module declares `fold_record`. It belongs to the folder module,
-which folds source files into token-budgeted outlines that an agent can expand back to the exact
+which folds source files into byte-budgeted outlines that an agent can expand back to the exact
 original text. It sits in the domain layer, which holds pure types and rules and performs no I/O.
 
 Domain Responsibility:
@@ -70,7 +70,7 @@ pub mod entities;
 Module Title: Folder Domain Value Objects
 
 Module Description: The `value_objects` module declares `fold_region`. It belongs to the folder
-module, which folds source files into token-budgeted outlines that an agent can expand back to the
+module, which folds source files into byte-budgeted outlines that an agent can expand back to the
 exact original text. It sits in the domain layer, which holds pure types and rules and performs no
 I/O.
 

@@ -134,7 +134,7 @@ impl LockfileKind {
     Returns: `&'static str`, a borrow tied to the receiver.
 
     Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
+    Lifetimes: The returned borrow is `'static`; it points into data compiled into the binary.
 
     Created_on: 19th-Dec-2026
     Created_by: Rusty
@@ -198,7 +198,7 @@ impl LockfileKind {
     Returns: `&'static [&'static str]`, a borrow tied to the receiver.
 
     Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
+    Lifetimes: The returned borrow is `'static`; it points into data compiled into the binary.
 
     Created_on: 19th-Dec-2026
     Created_by: Rusty
@@ -372,7 +372,8 @@ Parameters:
 Returns: `EngineError`, owned by the caller. The caller owns the returned value and may keep it
 after `unsupported` ends.
 
-Generics: None. No generic parameters.
+Generics: `detail` is `impl std::fmt::Display`, so each call is monomorphised for the concrete
+argument type.
 Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
 Created_on: 19th-Dec-2026
@@ -447,12 +448,13 @@ Domain Errors: None. `toml_packages` is infallible and returns no `Result`.
 
 Parameters:
 - `text` - the text of type `&str`, borrowed for the duration of the call
-- `keep` - the keep of type `impl Fn(&std::collections::HashMap<String, String>) -> bool,`, accepted
-  generically through `impl Trait`
+- `keep` - the package filter: a closure that is given each package table's keys and values and
+  returns `true` to keep that package
 
 Returns: `Vec<(String, String)>`, owned by the caller.
 
-Generics: None. No generic parameters.
+Generics: `keep` is `impl Fn(&std::collections::HashMap<String, String>) -> bool`, so each call is
+monomorphised for the concrete argument type.
 Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
 Created_on: 19th-Dec-2026
@@ -775,9 +777,11 @@ Business Rules Applied:
 
 Validation Steps:
 1. Check `line.starts_with('[')` and take the early branch when it holds.
-2. Check `value.starts_with('` and take the early branch when it holds.
+2. Read the version of an inline table (`{ strictly = ... }` or `{ require = ... }`) from its
+   fields; otherwise take the quoted value itself.
 3. Check `let Some(version) = version` and take the early branch when it holds.
-4. Check `!value.starts_with('` and take the early branch when it holds.
+4. Split a library value that is a plain `group:artifact:version` string into its parts; inline
+   tables are handled separately.
 
 Domain Errors: None. `versions_catalog` is infallible and returns no `Result`.
 
@@ -968,30 +972,40 @@ fn package_resolved(text: &str) -> Result<Vec<(String, String)>, EngineError> {
 }
 
 /*
-Module Title: Deps Domain Tests
+Module Title: Unit Tests of `lockfile.rs`
 
-Module Description: The `tests` module holds `names`, `pair`, `cargo_lock_skips_workspace_members`,
-`package_lock_v3_and_v1`, `pnpm_lock_v5_v6_and_v9_keys`, `uv_poetry_and_requirements`. It belongs to
-the deps module, which resolves lockfile-exact dependency versions and serves their documentation
-from local package caches without network access.
+Module Description: The `tests` module holds the unit tests of `lockfile.rs`:
+`cargo_lock_skips_workspace_members`, `package_lock_v3_and_v1`, `pnpm_lock_v5_v6_and_v9_keys`,
+`uv_poetry_and_requirements`, `gradle_lockfile_and_version_catalog`, `package_resolved_v1_and_v2`.
+It is compiled only under `cfg(test)`, so it is not part of the built library, and it reaches the
+private items of the file through `use super::*`. Following the [test_code] rule, the test functions
+inside it carry no item comments; their names say what they check. The tests build every value they
+need in memory, call the items under test directly and compare the results with assertions, so a
+failure points at the exact item and input that broke.
 
 Domain Responsibility:
-- `tests` gathers the tests items of the deps domain crate under one path
-- `tests` keeps each tests item in its own file so every item has one home
+- `cargo_lock_skips_workspace_members` - a unit test of `lockfile.rs`
+- `package_lock_v3_and_v1` - a unit test of `lockfile.rs`
+- `pnpm_lock_v5_v6_and_v9_keys` - a unit test of `lockfile.rs`
+- `uv_poetry_and_requirements` - a unit test of `lockfile.rs`
+- `gradle_lockfile_and_version_catalog` - a unit test of `lockfile.rs`
+- `package_resolved_v1_and_v2` - a unit test of `lockfile.rs`
 
 Key Aggregates:
-- `names` - the names item
-- `pair` - the pair item
-- `cargo_lock_skips_workspace_members` - the cargo lock skips workspace members item
-- `package_lock_v3_and_v1` - the package lock v3 and v1 item
-- `pnpm_lock_v5_v6_and_v9_keys` - the pnpm lock v5 v6 and v9 keys item
-- `uv_poetry_and_requirements` - the uv poetry and requirements item
-- `gradle_lockfile_and_version_catalog` - the gradle lockfile and version catalog item
-- `package_resolved_v1_and_v2` - the package resolved v1 and v2 item
+- `cargo_lock_skips_workspace_members` - a unit test of `lockfile.rs`
+- `package_lock_v3_and_v1` - a unit test of `lockfile.rs`
+- `pnpm_lock_v5_v6_and_v9_keys` - a unit test of `lockfile.rs`
+- `uv_poetry_and_requirements` - a unit test of `lockfile.rs`
+- `gradle_lockfile_and_version_catalog` - a unit test of `lockfile.rs`
+- `package_resolved_v1_and_v2` - a unit test of `lockfile.rs`
 
 Business Rules:
-- items under `tests` depend only on the layers below the domain layer
-- each file under `tests` holds one primary item named after the file
+- `cargo_lock_skips_workspace_members` - a unit test of `lockfile.rs`
+- `package_lock_v3_and_v1` - a unit test of `lockfile.rs`
+- `pnpm_lock_v5_v6_and_v9_keys` - a unit test of `lockfile.rs`
+- `uv_poetry_and_requirements` - a unit test of `lockfile.rs`
+- `gradle_lockfile_and_version_catalog` - a unit test of `lockfile.rs`
+- `package_resolved_v1_and_v2` - a unit test of `lockfile.rs`
 
 Architecture Layer: Domain layer
 Bounded Context: Deps context
@@ -1010,39 +1024,6 @@ Related_tickets: N/A
 mod tests {
     use super::*;
 
-    /*
-    Purpose: Test `names` checks that names. It belongs to the deps module, which resolves
-    lockfile-exact dependency versions and serves their documentation from local package caches
-    without network access. It sits in the domain layer, which holds pure types and rules and
-    performs no I/O.
-
-    Business Rules Applied:
-    - `names` keeps the deps module rules in one place so every caller applies them the same way
-    - `names` stays deterministic for the same inputs so repeated agent requests give the same
-      answer
-
-    Validation Steps: None. `names` relies on types that are already validated.
-
-    Domain Errors: None. `names` is infallible and returns no `Result`.
-
-    Parameters:
-    - `kind` - the kind of type `LockfileKind`, taken by value
-    - `text` - the text of type `&str`, borrowed for the duration of the call
-
-    Returns: `Vec<(String, String)>`, owned by the caller.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     fn names(kind: LockfileKind, text: &str) -> Vec<(String, String)> {
         parse_lockfile(kind, kind.path(), text)
             .unwrap()
@@ -1051,76 +1032,10 @@ mod tests {
             .collect()
     }
 
-    /*
-    Purpose: Test `pair` checks that pair. It belongs to the deps module, which resolves
-    lockfile-exact dependency versions and serves their documentation from local package caches
-    without network access. It sits in the domain layer, which holds pure types and rules and
-    performs no I/O.
-
-    Business Rules Applied:
-    - `pair` keeps the deps module rules in one place so every caller applies them the same way
-    - `pair` stays deterministic for the same inputs so repeated agent requests give the same answer
-
-    Validation Steps: None. `pair` relies on types that are already validated.
-
-    Domain Errors: None. `pair` is infallible and returns no `Result`.
-
-    Parameters:
-    - `n` - the n of type `&str`, borrowed for the duration of the call
-    - `v` - the v of type `&str`, borrowed for the duration of the call
-
-    Returns: `(String, String)`, owned by the caller.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     fn pair(n: &str, v: &str) -> (String, String) {
         (n.to_string(), v.to_string())
     }
 
-    /*
-    Purpose: Test `cargo_lock_skips_workspace_members` checks that cargo lock skips workspace
-    members. It belongs to the deps module, which resolves lockfile-exact dependency versions and
-    serves their documentation from local package caches without network access. It sits in the
-    domain layer, which holds pure types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `cargo_lock_skips_workspace_members` keeps the deps module rules in one place so every caller
-      applies them the same way
-    - `cargo_lock_skips_workspace_members` stays deterministic for the same inputs so repeated agent
-      requests give the same answer
-
-    Validation Steps: None. `cargo_lock_skips_workspace_members` relies on types that are already
-    validated.
-
-    Domain Errors: None. `cargo_lock_skips_workspace_members` is infallible and returns no `Result`.
-
-    Parameters: None. `cargo_lock_skips_workspace_members` takes no arguments.
-
-    Returns: None. `cargo_lock_skips_workspace_members` returns unit and reports its outcome through
-    its side effects.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn cargo_lock_skips_workspace_members() {
         let text = "version = 4\n\n[[package]]\nname = \"app\"\nversion = \"0.1.0\"\ndependencies = [\"serde\"]\n\n[[package]]\nname = \"serde\"\nversion = \"1.0.219\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\nchecksum = \"abc\"\n";
@@ -1130,39 +1045,6 @@ mod tests {
         );
     }
 
-    /*
-    Purpose: Test `package_lock_v3_and_v1` checks that package lock v3 and v1. It belongs to the
-    deps module, which resolves lockfile-exact dependency versions and serves their documentation
-    from local package caches without network access. It sits in the domain layer, which holds pure
-    types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `package_lock_v3_and_v1` keeps the deps module rules in one place so every caller applies them
-      the same way
-    - `package_lock_v3_and_v1` stays deterministic for the same inputs so repeated agent requests
-      give the same answer
-
-    Validation Steps: None. `package_lock_v3_and_v1` relies on types that are already validated.
-
-    Domain Errors: None. `package_lock_v3_and_v1` is infallible and returns no `Result`.
-
-    Parameters: None. `package_lock_v3_and_v1` takes no arguments.
-
-    Returns: None. `package_lock_v3_and_v1` returns unit and reports its outcome through its side
-    effects.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn package_lock_v3_and_v1() {
         let v3 = r#"{"lockfileVersion":3,"packages":{"":{"name":"app"},"node_modules/zod":{"version":"3.23.8"},"node_modules/a/node_modules/@types/node":{"version":"20.1.0"},"node_modules/local":{"link":true}}}"#;
@@ -1186,40 +1068,6 @@ mod tests {
         );
     }
 
-    /*
-    Purpose: Test `pnpm_lock_v5_v6_and_v9_keys` checks that pnpm lock v5 v6 and v9 keys. It belongs
-    to the deps module, which resolves lockfile-exact dependency versions and serves their
-    documentation from local package caches without network access. It sits in the domain layer,
-    which holds pure types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `pnpm_lock_v5_v6_and_v9_keys` keeps the deps module rules in one place so every caller applies
-      them the same way
-    - `pnpm_lock_v5_v6_and_v9_keys` stays deterministic for the same inputs so repeated agent
-      requests give the same answer
-
-    Validation Steps: None. `pnpm_lock_v5_v6_and_v9_keys` relies on types that are already
-    validated.
-
-    Domain Errors: None. `pnpm_lock_v5_v6_and_v9_keys` is infallible and returns no `Result`.
-
-    Parameters: None. `pnpm_lock_v5_v6_and_v9_keys` takes no arguments.
-
-    Returns: None. `pnpm_lock_v5_v6_and_v9_keys` returns unit and reports its outcome through its
-    side effects.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn pnpm_lock_v5_v6_and_v9_keys() {
         let text = "lockfileVersion: '9.0'\n\nimporters:\n  .:\n    dependencies:\n      zod:\n        specifier: ^3\n\npackages:\n  zod@3.23.8:\n    resolution: {integrity: x}\n  '@types/node@20.11.0':\n    resolution: {integrity: y}\n  /lodash@4.17.21:\n    resolution: {integrity: z}\n  /react-dom@18.2.0(react@18.2.0):\n    dev: false\n  /styled@5.3.0_react@18.2.0:\n    dev: false\n  /left-pad/1.3.0:\n    dev: true\n\nsnapshots:\n  zod@3.23.8: {}\n";
@@ -1236,39 +1084,6 @@ mod tests {
         );
     }
 
-    /*
-    Purpose: Test `uv_poetry_and_requirements` checks that uv poetry and requirements. It belongs to
-    the deps module, which resolves lockfile-exact dependency versions and serves their
-    documentation from local package caches without network access. It sits in the domain layer,
-    which holds pure types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `uv_poetry_and_requirements` keeps the deps module rules in one place so every caller applies
-      them the same way
-    - `uv_poetry_and_requirements` stays deterministic for the same inputs so repeated agent
-      requests give the same answer
-
-    Validation Steps: None. `uv_poetry_and_requirements` relies on types that are already validated.
-
-    Domain Errors: None. `uv_poetry_and_requirements` is infallible and returns no `Result`.
-
-    Parameters: None. `uv_poetry_and_requirements` takes no arguments.
-
-    Returns: None. `uv_poetry_and_requirements` returns unit and reports its outcome through its
-    side effects.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn uv_poetry_and_requirements() {
         let uv = "version = 1\n[[package]]\nname = \"app\"\nversion = \"0.1.0\"\nsource = { editable = \".\" }\n\n[[package]]\nname = \"httpx\"\nversion = \"0.27.0\"\nsource = { registry = \"https://pypi.org/simple\" }\n";
@@ -1288,41 +1103,6 @@ mod tests {
         );
     }
 
-    /*
-    Purpose: Test `gradle_lockfile_and_version_catalog` checks that gradle lockfile and version
-    catalog. It belongs to the deps module, which resolves lockfile-exact dependency versions and
-    serves their documentation from local package caches without network access. It sits in the
-    domain layer, which holds pure types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `gradle_lockfile_and_version_catalog` keeps the deps module rules in one place so every caller
-      applies them the same way
-    - `gradle_lockfile_and_version_catalog` stays deterministic for the same inputs so repeated
-      agent requests give the same answer
-
-    Validation Steps: None. `gradle_lockfile_and_version_catalog` relies on types that are already
-    validated.
-
-    Domain Errors: None. `gradle_lockfile_and_version_catalog` is infallible and returns no
-    `Result`.
-
-    Parameters: None. `gradle_lockfile_and_version_catalog` takes no arguments.
-
-    Returns: None. `gradle_lockfile_and_version_catalog` returns unit and reports its outcome
-    through its side effects.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn gradle_lockfile_and_version_catalog() {
         let lock = "# This is a Gradle generated file\ncom.squareup.okio:okio:3.9.0=compileClasspath,runtimeClasspath\nempty=annotationProcessor\n";
@@ -1341,39 +1121,6 @@ mod tests {
         );
     }
 
-    /*
-    Purpose: Test `package_resolved_v1_and_v2` checks that package resolved v1 and v2. It belongs to
-    the deps module, which resolves lockfile-exact dependency versions and serves their
-    documentation from local package caches without network access. It sits in the domain layer,
-    which holds pure types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `package_resolved_v1_and_v2` keeps the deps module rules in one place so every caller applies
-      them the same way
-    - `package_resolved_v1_and_v2` stays deterministic for the same inputs so repeated agent
-      requests give the same answer
-
-    Validation Steps: None. `package_resolved_v1_and_v2` relies on types that are already validated.
-
-    Domain Errors: None. `package_resolved_v1_and_v2` is infallible and returns no `Result`.
-
-    Parameters: None. `package_resolved_v1_and_v2` takes no arguments.
-
-    Returns: None. `package_resolved_v1_and_v2` returns unit and reports its outcome through its
-    side effects.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn package_resolved_v1_and_v2() {
         let v2 = r#"{"pins":[{"identity":"swift-log","kind":"remoteSourceControl","location":"https://github.com/apple/swift-log.git","state":{"revision":"abc","version":"1.5.4"}},{"identity":"branchy","state":{"branch":"main","revision":"0123456789abcdef"}}],"version":2}"#;

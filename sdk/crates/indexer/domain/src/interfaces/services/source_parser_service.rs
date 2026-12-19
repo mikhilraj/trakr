@@ -75,8 +75,8 @@ pub trait SourceParser {
     after a successful call the result satisfies the invariants of its type and the inputs are
     unchanged.
 
-    Performance: `SourceParser::parse` runs in constant time apart from the allocation of the value
-    it returns.
+    Performance: `SourceParser::parse` runs in time linear in the length of the source file it
+    parses with tree-sitter.
 
     Thread Safety: `SourceParser::parse` takes `&self` and does not mutate shared state through it,
     so concurrent calls on a shared reference are as safe as the receiver type allows.

@@ -21,12 +21,12 @@ Contract Guarantees:
 Implementation Responsibilities:
 - `GraphRepository` keeps the graph module rules in one place so every caller applies them the same
   way
-- `GraphRepository` stays deterministic for the same inputs so repeated agent requests give the same
-  answer
+- `GraphRepository` gives the same answer for the same inputs as long as the files, stores or
+  processes behind it are unchanged
 
 Usage Context:
 - called by the graph application services when a request needs graph repository
-- used in tests to exercise graph repository without the full engine
+- not referenced directly by any test
 
 Methods:
 - `load` - load
@@ -51,20 +51,22 @@ pub trait GraphRepository {
     the ranked repo map and change impact reports. It sits in the domain layer, which holds pure
     types and rules and performs no I/O.
 
-    Algorithm: `GraphRepository::load` reads its inputs, applies the graph rules in a fixed order
-    and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `GraphRepository::load` is a port method whose adapter reads the symbol graph from
+    the local SQLite index, so its result depends on that external state as well as on its
+    arguments.
 
-    Persistence Rules: `GraphRepository::load` opens no transaction; it performs no persistence of
-    its own and works on values already loaded. This keeps the behaviour of `GraphRepository::load`
-    explicit for every caller in the graph module. The graph module turns indexed definitions and
-    references into a weighted symbol graph that powers the ranked repo map and change impact
-    reports.
+    Persistence Rules: `GraphRepository::load` declares no transaction handling; it is a port method
+    whose adapter reads the symbol graph from the local SQLite index. This keeps the behaviour of
+    `GraphRepository::load` explicit for every caller in the graph module. The graph module turns
+    indexed definitions and references into a weighted symbol graph that powers the ranked repo map
+    and change impact reports.
 
     Validation Steps:
     1. Accept the already typed inputs of `GraphRepository::load` as valid by construction.
     2. `GraphRepository::load` applies the same rule on every call, independent of call order
 
-    Side Effects: None. `GraphRepository::load` is pure.
+    Side Effects: `GraphRepository::load` is a port method whose adapter reads the symbol graph from
+    the local SQLite index.
 
     Persistence Errors:
     - `EngineError` when the input or the underlying resource cannot satisfy the request
@@ -78,18 +80,18 @@ pub trait GraphRepository {
     after a successful call the result satisfies the invariants of its type and the inputs are
     unchanged.
 
-    Performance: `GraphRepository::load` runs in constant time apart from the allocation of the
-    value it returns.
+    Performance: The cost of `GraphRepository::load` is dominated by I/O: it is a port method whose
+    adapter reads the symbol graph from the local SQLite index.
 
     Thread Safety: `GraphRepository::load` takes `&self` and does not mutate shared state through
     it, so concurrent calls on a shared reference are as safe as the receiver type allows.
 
-    Persistence Impact: `GraphRepository::load` opens no transaction; it performs no persistence of
-    its own and works on values already loaded. This keeps the behaviour of `GraphRepository::load`
-    explicit for every caller in the graph module.
+    Persistence Impact: `GraphRepository::load` declares no transaction handling; it is a port
+    method whose adapter reads the symbol graph from the local SQLite index. This keeps the
+    behaviour of `GraphRepository::load` explicit for every caller in the graph module.
 
-    Persistence Standards: `GraphRepository::load` opens no transaction; it performs no persistence
-    of its own and works on values already loaded.
+    Persistence Standards: `GraphRepository::load` declares no transaction handling; it is a port
+    method whose adapter reads the symbol graph from the local SQLite index.
 
     Parameters: None. `GraphRepository::load` takes no arguments besides the `&self` receiver.
 

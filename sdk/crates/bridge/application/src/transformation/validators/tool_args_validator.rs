@@ -22,7 +22,7 @@ in the bridge module.
 
 Usage Context:
 - called by the bridge presentation layer when a request needs tool args
-- used in tests to exercise tool args without the full engine
+- not referenced directly by any test
 
 Testing Support: `ToolArgs` needs no live service to test; tests build its inputs in memory and
 compare the result directly. This keeps the behaviour of `ToolArgs` explicit for every caller in the

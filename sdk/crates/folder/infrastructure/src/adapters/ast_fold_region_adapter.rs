@@ -5,11 +5,11 @@ use shared_api_domain::{EngineError, Language};
 
 /*
 Description: Derives fold regions and their call names from the Tree-sitter extraction. It belongs
-to the folder module, which folds source files into token-budgeted outlines that an agent can expand
+to the folder module, which folds source files into byte-budgeted outlines that an agent can expand
 back to the exact original text. It sits in the infrastructure layer, which implements domain ports
 against SQLite, the filesystem, tree-sitter and git. This keeps the behaviour of
 `AstFoldRegionAdapter` explicit for every caller in the folder module. The folder module folds
-source files into token-budgeted outlines that an agent can expand back to the exact original text.
+source files into byte-budgeted outlines that an agent can expand back to the exact original text.
 
 Implements: `FoldRegionSource` - implemented in this file for `AstFoldRegionAdapter`. `Debug`
 derived for `AstFoldRegionAdapter`. `Default` derived for `AstFoldRegionAdapter`. `Clone` derived
@@ -21,8 +21,8 @@ no inline literals, and depends only on the layers below its own.
 Integration Approach: `AstFoldRegionAdapter` has the integration approach expected of the folder
 infrastructure layer and adds no special behaviour of its own.
 
-Performance Considerations: `AstFoldRegionAdapter` runs in constant time apart from the allocation
-of the value it returns.
+Performance Considerations: Building or reading a `AstFoldRegionAdapter` value costs no more than
+its fields; the cost of each method is stated on that method.
 
 Error Handling: `AstFoldRegionAdapter` itself has no failure mode; the operations that use it return
 `Result` values with the engine error codes.
@@ -53,7 +53,7 @@ pub struct AstFoldRegionAdapter {
 impl AstFoldRegionAdapter {
     /*
     Description: The method `AstFoldRegionAdapter::new` constructs a new value. It belongs to the
-    folder module, which folds source files into token-budgeted outlines that an agent can expand
+    folder module, which folds source files into byte-budgeted outlines that an agent can expand
     back to the exact original text. It sits in the infrastructure layer, which implements domain
     ports against SQLite, the filesystem, tree-sitter and git.
 
@@ -64,8 +64,8 @@ impl AstFoldRegionAdapter {
     - `AstFoldRegionAdapter::new` performs no external operation; it works on values already in
       memory
 
-    Data Serialization: `AstFoldRegionAdapter::new` maps between the in-memory domain values and
-    their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `AstFoldRegionAdapter::new` derives its result from its inputs; it does not
+    convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `AstFoldRegionAdapter::new` performs no runtime validation; typed inputs carry every invariant
@@ -118,9 +118,9 @@ impl AstFoldRegionAdapter {
 impl FoldRegionSource for AstFoldRegionAdapter {
     /*
     Description: The method `AstFoldRegionAdapter::regions` computes the regions result from its
-    arguments. It belongs to the folder module, which folds source files into token-budgeted
-    outlines that an agent can expand back to the exact original text. It sits in the infrastructure
-    layer, which implements domain ports against SQLite, the filesystem, tree-sitter and git.
+    arguments. It belongs to the folder module, which folds source files into byte-budgeted outlines
+    that an agent can expand back to the exact original text. It sits in the infrastructure layer,
+    which implements domain ports against SQLite, the filesystem, tree-sitter and git.
 
     Algorithm: `AstFoldRegionAdapter::regions` reads its inputs, applies the folder rules in a fixed
     order and returns the first decisive result, so the outcome depends only on the inputs.
@@ -129,8 +129,8 @@ impl FoldRegionSource for AstFoldRegionAdapter {
     - `AstFoldRegionAdapter::regions` performs no external operation; it works on values already in
       memory
 
-    Data Serialization: `AstFoldRegionAdapter::regions` maps between the in-memory domain values and
-    their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `AstFoldRegionAdapter::regions` derives its result from its inputs; it does
+    not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `AstFoldRegionAdapter::regions` performs no runtime validation; typed inputs carry every

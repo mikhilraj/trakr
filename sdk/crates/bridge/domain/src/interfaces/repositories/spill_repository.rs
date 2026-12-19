@@ -22,7 +22,7 @@ Business Rules:
 
 Usage Guidelines:
 - called by the bridge application services when a request needs spill page
-- used in tests to exercise spill page without the full engine
+- not referenced directly by any test
 
 Generics: None. No generic parameters.
 
@@ -63,8 +63,8 @@ Contract Guarantees:
 Implementation Responsibilities:
 - `SpillRepository` keeps the bridge module rules in one place so every caller applies them the same
   way
-- `SpillRepository` stays deterministic for the same inputs so repeated agent requests give the same
-  answer
+- `SpillRepository` gives the same answer for the same inputs as long as the files, stores or
+  processes behind it are unchanged
 
 Usage Context:
 - called by the bridge application services when a request needs spill repository
@@ -94,19 +94,20 @@ pub trait SpillRepository {
     stdio MCP server. It sits in the domain layer, which holds pure types and rules and performs no
     I/O.
 
-    Algorithm: `SpillRepository::save` reads its inputs, applies the bridge rules in a fixed order
-    and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `SpillRepository::save` is a port method whose adapter writes the record to the local
+    SQLite spill store, so its result depends on that external state as well as on its arguments.
 
-    Persistence Rules: `SpillRepository::save` opens no transaction; it performs no persistence of
-    its own and works on values already loaded. This keeps the behaviour of `SpillRepository::save`
-    explicit for every caller in the bridge module. The bridge module exposes the engine to coding
-    agents through the command-line interface and the stdio MCP server.
+    Persistence Rules: `SpillRepository::save` declares no transaction handling; it is a port method
+    whose adapter writes the record to the local SQLite spill store. This keeps the behaviour of
+    `SpillRepository::save` explicit for every caller in the bridge module. The bridge module
+    exposes the engine to coding agents through the command-line interface and the stdio MCP server.
 
     Validation Steps:
     1. Accept the already typed inputs of `SpillRepository::save` as valid by construction.
     2. `SpillRepository::save` applies the same rule on every call, independent of call order
 
-    Side Effects: None. `SpillRepository::save` is pure.
+    Side Effects: `SpillRepository::save` is a port method whose adapter writes the record to the
+    local SQLite spill store.
 
     Persistence Errors:
     - `EngineError` when the input or the underlying resource cannot satisfy the request
@@ -120,18 +121,18 @@ pub trait SpillRepository {
     after a successful call the result satisfies the invariants of its type and the inputs are
     unchanged.
 
-    Performance: `SpillRepository::save` runs in constant time apart from the allocation of the
-    value it returns.
+    Performance: The cost of `SpillRepository::save` is dominated by I/O: it is a port method whose
+    adapter writes the record to the local SQLite spill store.
 
     Thread Safety: `SpillRepository::save` takes `&self` and does not mutate shared state through
     it, so concurrent calls on a shared reference are as safe as the receiver type allows.
 
-    Persistence Impact: `SpillRepository::save` opens no transaction; it performs no persistence of
-    its own and works on values already loaded. This keeps the behaviour of `SpillRepository::save`
-    explicit for every caller in the bridge module.
+    Persistence Impact: `SpillRepository::save` declares no transaction handling; it is a port
+    method whose adapter writes the record to the local SQLite spill store. This keeps the behaviour
+    of `SpillRepository::save` explicit for every caller in the bridge module.
 
-    Persistence Standards: `SpillRepository::save` opens no transaction; it performs no persistence
-    of its own and works on values already loaded.
+    Persistence Standards: `SpillRepository::save` declares no transaction handling; it is a port
+    method whose adapter writes the record to the local SQLite spill store.
 
     Parameters:
     - `record` - the record of type `&SpillRecord`, borrowed for the duration of the call;
@@ -164,11 +165,11 @@ pub trait SpillRepository {
     stdio MCP server. It sits in the domain layer, which holds pure types and rules and performs no
     I/O.
 
-    Algorithm: `SpillRepository::search` reads its inputs, applies the bridge rules in a fixed order
-    and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `SpillRepository::search` is a port method whose adapter reads the local SQLite spill
+    store, so its result depends on that external state as well as on its arguments.
 
-    Persistence Rules: `SpillRepository::search` opens no transaction; it performs no persistence of
-    its own and works on values already loaded. This keeps the behaviour of
+    Persistence Rules: `SpillRepository::search` declares no transaction handling; it is a port
+    method whose adapter reads the local SQLite spill store. This keeps the behaviour of
     `SpillRepository::search` explicit for every caller in the bridge module. The bridge module
     exposes the engine to coding agents through the command-line interface and the stdio MCP server.
 
@@ -176,7 +177,8 @@ pub trait SpillRepository {
     1. Accept the already typed inputs of `SpillRepository::search` as valid by construction.
     2. `SpillRepository::search` applies the same rule on every call, independent of call order
 
-    Side Effects: None. `SpillRepository::search` is pure.
+    Side Effects: `SpillRepository::search` is a port method whose adapter reads the local SQLite
+    spill store.
 
     Persistence Errors:
     - `EngineError` when the input or the underlying resource cannot satisfy the request
@@ -190,18 +192,18 @@ pub trait SpillRepository {
     after a successful call the result satisfies the invariants of its type and the inputs are
     unchanged.
 
-    Performance: `SpillRepository::search` runs in constant time apart from the allocation of the
-    value it returns.
+    Performance: The cost of `SpillRepository::search` is dominated by I/O: it is a port method
+    whose adapter reads the local SQLite spill store.
 
     Thread Safety: `SpillRepository::search` takes `&self` and does not mutate shared state through
     it, so concurrent calls on a shared reference are as safe as the receiver type allows.
 
-    Persistence Impact: `SpillRepository::search` opens no transaction; it performs no persistence
-    of its own and works on values already loaded. This keeps the behaviour of
+    Persistence Impact: `SpillRepository::search` declares no transaction handling; it is a port
+    method whose adapter reads the local SQLite spill store. This keeps the behaviour of
     `SpillRepository::search` explicit for every caller in the bridge module.
 
-    Persistence Standards: `SpillRepository::search` opens no transaction; it performs no
-    persistence of its own and works on values already loaded.
+    Persistence Standards: `SpillRepository::search` declares no transaction handling; it is a port
+    method whose adapter reads the local SQLite spill store.
 
     Parameters:
     - `query` - the query of type `&str`, borrowed for the duration of the call
@@ -240,19 +242,20 @@ pub trait SpillRepository {
     interface and the stdio MCP server. It sits in the domain layer, which holds pure types and
     rules and performs no I/O.
 
-    Algorithm: `SpillRepository::page` reads its inputs, applies the bridge rules in a fixed order
-    and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `SpillRepository::page` is a port method whose adapter reads the local SQLite spill
+    store, so its result depends on that external state as well as on its arguments.
 
-    Persistence Rules: `SpillRepository::page` opens no transaction; it performs no persistence of
-    its own and works on values already loaded. This keeps the behaviour of `SpillRepository::page`
-    explicit for every caller in the bridge module. The bridge module exposes the engine to coding
-    agents through the command-line interface and the stdio MCP server.
+    Persistence Rules: `SpillRepository::page` declares no transaction handling; it is a port method
+    whose adapter reads the local SQLite spill store. This keeps the behaviour of
+    `SpillRepository::page` explicit for every caller in the bridge module. The bridge module
+    exposes the engine to coding agents through the command-line interface and the stdio MCP server.
 
     Validation Steps:
     1. Accept the already typed inputs of `SpillRepository::page` as valid by construction.
     2. `SpillRepository::page` applies the same rule on every call, independent of call order
 
-    Side Effects: None. `SpillRepository::page` is pure.
+    Side Effects: `SpillRepository::page` is a port method whose adapter reads the local SQLite
+    spill store.
 
     Persistence Errors:
     - `EngineError` when the input or the underlying resource cannot satisfy the request
@@ -266,18 +269,18 @@ pub trait SpillRepository {
     after a successful call the result satisfies the invariants of its type and the inputs are
     unchanged.
 
-    Performance: `SpillRepository::page` runs in constant time apart from the allocation of the
-    value it returns.
+    Performance: The cost of `SpillRepository::page` is dominated by I/O: it is a port method whose
+    adapter reads the local SQLite spill store.
 
     Thread Safety: `SpillRepository::page` takes `&self` and does not mutate shared state through
     it, so concurrent calls on a shared reference are as safe as the receiver type allows.
 
-    Persistence Impact: `SpillRepository::page` opens no transaction; it performs no persistence of
-    its own and works on values already loaded. This keeps the behaviour of `SpillRepository::page`
-    explicit for every caller in the bridge module.
+    Persistence Impact: `SpillRepository::page` declares no transaction handling; it is a port
+    method whose adapter reads the local SQLite spill store. This keeps the behaviour of
+    `SpillRepository::page` explicit for every caller in the bridge module.
 
-    Persistence Standards: `SpillRepository::page` opens no transaction; it performs no persistence
-    of its own and works on values already loaded.
+    Persistence Standards: `SpillRepository::page` declares no transaction handling; it is a port
+    method whose adapter reads the local SQLite spill store.
 
     Parameters:
     - `spill_id` - the spill id of type `&str`, borrowed for the duration of the call

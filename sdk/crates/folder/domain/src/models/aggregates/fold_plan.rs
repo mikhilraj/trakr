@@ -14,10 +14,10 @@ const MAX_STUB_SIGNATURE: usize = 120;
 
 /*
 Purpose: The result of folding one file. It belongs to the folder module, which folds source files
-into token-budgeted outlines that an agent can expand back to the exact original text. It sits in
-the domain layer, which holds pure types and rules and performs no I/O. This keeps the behaviour of
+into byte-budgeted outlines that an agent can expand back to the exact original text. It sits in the
+domain layer, which holds pure types and rules and performs no I/O. This keeps the behaviour of
 `FoldOutcome` explicit for every caller in the folder module. The folder module folds source files
-into token-budgeted outlines that an agent can expand back to the exact original text. The
+into byte-budgeted outlines that an agent can expand back to the exact original text. The
 surrounding crate sits in the domain layer, which holds pure types and rules and performs no I/O.
 
 Business Rules:
@@ -27,7 +27,7 @@ Business Rules:
 
 Aggregate Boundaries: `FoldOutcome` keeps the aggregate consistent on its own; callers change it
 only through its methods. This keeps the behaviour of `FoldOutcome` explicit for every caller in the
-folder module. The folder module folds source files into token-budgeted outlines that an agent can
+folder module. The folder module folds source files into byte-budgeted outlines that an agent can
 expand back to the exact original text.
 
 Invariants:
@@ -75,7 +75,7 @@ pub struct FoldOutcome {
 impl FoldOutcome {
     /*
     Purpose: The method `FoldOutcome::saved_bytes` updates bytes. It belongs to the folder module,
-    which folds source files into token-budgeted outlines that an agent can expand back to the exact
+    which folds source files into byte-budgeted outlines that an agent can expand back to the exact
     original text. It sits in the domain layer, which holds pure types and rules and performs no
     I/O.
 
@@ -129,10 +129,10 @@ impl FoldOutcome {
 
 /*
 Purpose: Inputs of one fold decision. It belongs to the folder module, which folds source files into
-token-budgeted outlines that an agent can expand back to the exact original text. It sits in the
+byte-budgeted outlines that an agent can expand back to the exact original text. It sits in the
 domain layer, which holds pure types and rules and performs no I/O. This keeps the behaviour of
 `FoldPlan` explicit for every caller in the folder module. The folder module folds source files into
-token-budgeted outlines that an agent can expand back to the exact original text. The surrounding
+byte-budgeted outlines that an agent can expand back to the exact original text. The surrounding
 crate sits in the domain layer, which holds pure types and rules and performs no I/O.
 
 Business Rules:
@@ -141,7 +141,7 @@ Business Rules:
 
 Aggregate Boundaries: `FoldPlan` keeps the aggregate consistent on its own; callers change it only
 through its methods. This keeps the behaviour of `FoldPlan` explicit for every caller in the folder
-module. The folder module folds source files into token-budgeted outlines that an agent can expand
+module. The folder module folds source files into byte-budgeted outlines that an agent can expand
 back to the exact original text.
 
 Invariants:
@@ -185,7 +185,7 @@ pub struct FoldPlan<'a> {
 impl FoldPlan<'_> {
     /*
     Purpose: The method `FoldPlan::execute` runs the operation. It belongs to the folder module,
-    which folds source files into token-budgeted outlines that an agent can expand back to the exact
+    which folds source files into byte-budgeted outlines that an agent can expand back to the exact
     original text. It sits in the domain layer, which holds pure types and rules and performs no
     I/O.
 
@@ -360,7 +360,7 @@ impl FoldPlan<'_> {
 
     /*
     Purpose: The method `FoldPlan::record` computes the record result from its arguments. It belongs
-    to the folder module, which folds source files into token-budgeted outlines that an agent can
+    to the folder module, which folds source files into byte-budgeted outlines that an agent can
     expand back to the exact original text. It sits in the domain layer, which holds pure types and
     rules and performs no I/O.
 
@@ -380,8 +380,8 @@ impl FoldPlan<'_> {
     after a successful call the result satisfies the invariants of its type and the inputs are
     unchanged.
 
-    Performance: `FoldPlan::record` runs in constant time apart from the allocation of the value it
-    returns.
+    Performance: `FoldPlan::record` runs in time linear in the size of its inputs and allocates only
+    the values it returns.
 
     Thread Safety: `FoldPlan::record` takes `&self` and does not mutate shared state through it, so
     concurrent calls on a shared reference are as safe as the receiver type allows.
@@ -437,7 +437,7 @@ impl FoldPlan<'_> {
 
 /*
 Purpose: A stable 12-hex-digit handle for a region of a file version. It belongs to the folder
-module, which folds source files into token-budgeted outlines that an agent can expand back to the
+module, which folds source files into byte-budgeted outlines that an agent can expand back to the
 exact original text. It sits in the domain layer, which holds pure types and rules and performs no
 I/O.
 
@@ -481,9 +481,9 @@ pub fn fold_id(path: &str, file_hash: ContentHash, span: ByteSpan) -> String {
 
 /*
 Purpose: The function `one_line` computes the one line result from its arguments. It belongs to the
-folder module, which folds source files into token-budgeted outlines that an agent can expand back
-to the exact original text. It sits in the domain layer, which holds pure types and rules and
-performs no I/O.
+folder module, which folds source files into byte-budgeted outlines that an agent can expand back to
+the exact original text. It sits in the domain layer, which holds pure types and rules and performs
+no I/O.
 
 Business Rules Applied:
 - `one_line` keeps the folder module rules in one place so every caller applies them the same way
@@ -527,9 +527,9 @@ fn one_line(signature: &str) -> String {
 
 /*
 Purpose: Replaces each record's span with its stub. Records must not overlap. It belongs to the
-folder module, which folds source files into token-budgeted outlines that an agent can expand back
-to the exact original text. It sits in the domain layer, which holds pure types and rules and
-performs no I/O.
+folder module, which folds source files into byte-budgeted outlines that an agent can expand back to
+the exact original text. It sits in the domain layer, which holds pure types and rules and performs
+no I/O.
 
 Business Rules Applied:
 - `splice` keeps the folder module rules in one place so every caller applies them the same way
@@ -572,9 +572,9 @@ fn splice(source: &str, records: &[FoldRecord]) -> String {
 
 /*
 Purpose: Restores the original bytes of every record's stub found in `text`. It belongs to the
-folder module, which folds source files into token-budgeted outlines that an agent can expand back
-to the exact original text. It sits in the domain layer, which holds pure types and rules and
-performs no I/O.
+folder module, which folds source files into byte-budgeted outlines that an agent can expand back to
+the exact original text. It sits in the domain layer, which holds pure types and rules and performs
+no I/O.
 
 Business Rules Applied:
 - `unsplice` keeps the folder module rules in one place so every caller applies them the same way
@@ -620,7 +620,7 @@ pub fn unsplice(text: &str, records: &[FoldRecord]) -> Result<String, EngineErro
 
 /*
 Purpose: Fold ids referenced by stubs in `text`, in order of appearance. It belongs to the folder
-module, which folds source files into token-budgeted outlines that an agent can expand back to the
+module, which folds source files into byte-budgeted outlines that an agent can expand back to the
 exact original text. It sits in the domain layer, which holds pure types and rules and performs no
 I/O.
 
@@ -668,23 +668,37 @@ pub fn find_stub_ids(text: &str) -> Vec<String> {
 }
 
 /*
-Module Title: Folder Domain Tests
+Module Title: Unit Tests of `fold_plan.rs`
 
-Module Description: The `tests` module holds `SRC`, `region`. It belongs to the folder module, which
-folds source files into token-budgeted outlines that an agent can expand back to the exact original
-text. It sits in the domain layer, which holds pure types and rules and performs no I/O.
+Module Description: The `tests` module holds the unit tests of `fold_plan.rs`:
+`keeps_targets_and_neighbors_and_folds_the_rest`, `fits_without_folding_when_under_budget`,
+`folds_largest_first_and_round_trips`, `reports_unknown_targets_and_impossible_budgets`,
+`fold_ids_are_content_addressed`. It is compiled only under `cfg(test)`, so it is not part of the
+built library, and it reaches the private items of the file through `use super::*`. Following the
+[test_code] rule, the test functions inside it carry no item comments; their names say what they
+check. The tests build every value they need in memory, call the items under test directly and
+compare the results with assertions, so a failure points at the exact item and input that broke.
 
 Domain Responsibility:
-- `tests` gathers the tests items of the folder domain crate under one path
-- `tests` keeps each tests item in its own file so every item has one home
+- `keeps_targets_and_neighbors_and_folds_the_rest` - a unit test of `fold_plan.rs`
+- `fits_without_folding_when_under_budget` - a unit test of `fold_plan.rs`
+- `folds_largest_first_and_round_trips` - a unit test of `fold_plan.rs`
+- `reports_unknown_targets_and_impossible_budgets` - a unit test of `fold_plan.rs`
+- `fold_ids_are_content_addressed` - a unit test of `fold_plan.rs`
 
 Key Aggregates:
-- `SRC` - the src item
-- `region` - the region item
+- `keeps_targets_and_neighbors_and_folds_the_rest` - a unit test of `fold_plan.rs`
+- `fits_without_folding_when_under_budget` - a unit test of `fold_plan.rs`
+- `folds_largest_first_and_round_trips` - a unit test of `fold_plan.rs`
+- `reports_unknown_targets_and_impossible_budgets` - a unit test of `fold_plan.rs`
+- `fold_ids_are_content_addressed` - a unit test of `fold_plan.rs`
 
 Business Rules:
-- items under `tests` depend only on the layers below the domain layer
-- each file under `tests` holds one primary item named after the file
+- `keeps_targets_and_neighbors_and_folds_the_rest` - a unit test of `fold_plan.rs`
+- `fits_without_folding_when_under_budget` - a unit test of `fold_plan.rs`
+- `folds_largest_first_and_round_trips` - a unit test of `fold_plan.rs`
+- `reports_unknown_targets_and_impossible_budgets` - a unit test of `fold_plan.rs`
+- `fold_ids_are_content_addressed` - a unit test of `fold_plan.rs`
 
 Architecture Layer: Domain layer
 Bounded Context: Folder context
@@ -706,42 +720,11 @@ mod tests {
 
     const SRC: &str = "fn alpha() {\n    beta();\n}\n\nfn beta() {\n    1 + 1;\n}\n\nfn gamma() {\n    let first_value = 1;\n    let second_value = 2;\n    let third_value = 3;\n    let fourth_value = 4;\n    first_value + second_value + third_value + fourth_value;\n}\n\nfn delta() {\n    let long_name = 42;\n    let another = long_name * 2;\n    let yet_another = another * 3;\n    yet_another;\n}\n\nfn epsilon() {\n    let a = 1;\n    let b = a + 1;\n    let c = b + 1;\n    c;\n}\n";
 
-    /*
-    Purpose: Test `region` checks that region. It belongs to the folder module, which folds source
-    files into token-budgeted outlines that an agent can expand back to the exact original text. It
-    sits in the domain layer, which holds pure types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `region` keeps the folder module rules in one place so every caller applies them the same way
-    - `region` stays deterministic for the same inputs so repeated agent requests give the same
-      answer
-
-    Validation Steps: None. `region` relies on types that are already validated.
-
-    Domain Errors: None. `region` is infallible and returns no `Result`.
-
-    Parameters:
-    - `name` - the name of type `&str`, borrowed for the duration of the call
-    - `calls` - the calls of type `&[&str]`, borrowed for the duration of the call
-
-    Returns: `FoldRegion`, owned by the caller. The caller owns the returned value and may keep it
-    after `region` ends.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     fn region(name: &str, calls: &[&str]) -> FoldRegion {
         let start = SRC.find(&format!("fn {name}")).unwrap();
-        let end = start + SRC[start..].find("\n}").unwrap() + 2;
+        // Functions in `SRC` are separated by a blank line; the last one ends before the final
+        // newline.
+        let end = start + SRC[start..].find("\n\n").unwrap_or(SRC.len() - start - 1);
         let start_line = SRC[..start].lines().count() as u32 + 1;
         let end_line = start_line + SRC[start..end].lines().count() as u32 - 1;
         FoldRegion {
@@ -756,37 +739,6 @@ mod tests {
         }
     }
 
-    /*
-    Purpose: Test `regions` checks that regions. It belongs to the folder module, which folds source
-    files into token-budgeted outlines that an agent can expand back to the exact original text. It
-    sits in the domain layer, which holds pure types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `regions` keeps the folder module rules in one place so every caller applies them the same way
-    - `regions` stays deterministic for the same inputs so repeated agent requests give the same
-      answer
-
-    Validation Steps: None. `regions` relies on types that are already validated.
-
-    Domain Errors: None. `regions` is infallible and returns no `Result`.
-
-    Parameters: None. `regions` takes no arguments.
-
-    Returns: `Vec<FoldRegion>`, owned by the caller. The caller owns the returned value and may keep
-    it after `regions` ends.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     fn regions() -> Vec<FoldRegion> {
         vec![
             region("alpha", &["beta"]),
@@ -797,39 +749,6 @@ mod tests {
         ]
     }
 
-    /*
-    Purpose: Test `plan` checks that plan. It belongs to the folder module, which folds source files
-    into token-budgeted outlines that an agent can expand back to the exact original text. It sits
-    in the domain layer, which holds pure types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `plan` keeps the folder module rules in one place so every caller applies them the same way
-    - `plan` stays deterministic for the same inputs so repeated agent requests give the same answer
-
-    Validation Steps: None. `plan` relies on types that are already validated.
-
-    Domain Errors:
-    - `EngineError` when the input or the underlying resource cannot satisfy the request
-
-    Parameters:
-    - `targets` - the targets of type `&[&str]`, borrowed for the duration of the call
-    - `budget` - the budget of type `usize`, taken by value
-
-    Returns: `Result<FoldOutcome, EngineError>`, carrying `FoldOutcome` on success or `EngineError`
-    when the operation is refused.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     fn plan(targets: &[&str], budget: usize) -> Result<FoldOutcome, EngineError> {
         let regions = regions();
         let targets: Vec<String> = targets.iter().map(|t| t.to_string()).collect();
@@ -844,41 +763,6 @@ mod tests {
         .execute()
     }
 
-    /*
-    Purpose: Test `keeps_targets_and_neighbors_and_folds_the_rest` checks that keeps targets and
-    neighbors and folds the rest. It belongs to the folder module, which folds source files into
-    token-budgeted outlines that an agent can expand back to the exact original text. It sits in the
-    domain layer, which holds pure types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `keeps_targets_and_neighbors_and_folds_the_rest` keeps the folder module rules in one place so
-      every caller applies them the same way
-    - `keeps_targets_and_neighbors_and_folds_the_rest` stays deterministic for the same inputs so
-      repeated agent requests give the same answer
-
-    Validation Steps: None. `keeps_targets_and_neighbors_and_folds_the_rest` relies on types that
-    are already validated.
-
-    Domain Errors: None. `keeps_targets_and_neighbors_and_folds_the_rest` is infallible and returns
-    no `Result`.
-
-    Parameters: None. `keeps_targets_and_neighbors_and_folds_the_rest` takes no arguments.
-
-    Returns: None. `keeps_targets_and_neighbors_and_folds_the_rest` returns unit and reports its
-    outcome through its side effects.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn keeps_targets_and_neighbors_and_folds_the_rest() {
         let outcome = plan(&["beta"], 300).unwrap();
@@ -897,41 +781,6 @@ mod tests {
         assert_eq!(unsplice(&outcome.text, &outcome.folds).unwrap(), SRC);
     }
 
-    /*
-    Purpose: Test `fits_without_folding_when_under_budget` checks that fits without folding when
-    under budget. It belongs to the folder module, which folds source files into token-budgeted
-    outlines that an agent can expand back to the exact original text. It sits in the domain layer,
-    which holds pure types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `fits_without_folding_when_under_budget` keeps the folder module rules in one place so every
-      caller applies them the same way
-    - `fits_without_folding_when_under_budget` stays deterministic for the same inputs so repeated
-      agent requests give the same answer
-
-    Validation Steps: None. `fits_without_folding_when_under_budget` relies on types that are
-    already validated.
-
-    Domain Errors: None. `fits_without_folding_when_under_budget` is infallible and returns no
-    `Result`.
-
-    Parameters: None. `fits_without_folding_when_under_budget` takes no arguments.
-
-    Returns: None. `fits_without_folding_when_under_budget` returns unit and reports its outcome
-    through its side effects.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn fits_without_folding_when_under_budget() {
         let outcome = plan(&[], 4096).unwrap();
@@ -939,41 +788,6 @@ mod tests {
         assert_eq!(outcome.text, SRC);
     }
 
-    /*
-    Purpose: Test `folds_largest_first_and_round_trips` checks that folds largest first and round
-    trips. It belongs to the folder module, which folds source files into token-budgeted outlines
-    that an agent can expand back to the exact original text. It sits in the domain layer, which
-    holds pure types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `folds_largest_first_and_round_trips` keeps the folder module rules in one place so every
-      caller applies them the same way
-    - `folds_largest_first_and_round_trips` stays deterministic for the same inputs so repeated
-      agent requests give the same answer
-
-    Validation Steps: None. `folds_largest_first_and_round_trips` relies on types that are already
-    validated.
-
-    Domain Errors: None. `folds_largest_first_and_round_trips` is infallible and returns no
-    `Result`.
-
-    Parameters: None. `folds_largest_first_and_round_trips` takes no arguments.
-
-    Returns: None. `folds_largest_first_and_round_trips` returns unit and reports its outcome
-    through its side effects.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn folds_largest_first_and_round_trips() {
         let outcome = plan(&[], SRC.len() - 40).unwrap();
@@ -986,41 +800,6 @@ mod tests {
         assert_eq!(unsplice(&outcome.text, &outcome.folds).unwrap(), SRC);
     }
 
-    /*
-    Purpose: Test `reports_unknown_targets_and_impossible_budgets` checks that reports unknown
-    targets and impossible budgets. It belongs to the folder module, which folds source files into
-    token-budgeted outlines that an agent can expand back to the exact original text. It sits in the
-    domain layer, which holds pure types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `reports_unknown_targets_and_impossible_budgets` keeps the folder module rules in one place so
-      every caller applies them the same way
-    - `reports_unknown_targets_and_impossible_budgets` stays deterministic for the same inputs so
-      repeated agent requests give the same answer
-
-    Validation Steps: None. `reports_unknown_targets_and_impossible_budgets` relies on types that
-    are already validated.
-
-    Domain Errors: None. `reports_unknown_targets_and_impossible_budgets` is infallible and returns
-    no `Result`.
-
-    Parameters: None. `reports_unknown_targets_and_impossible_budgets` takes no arguments.
-
-    Returns: None. `reports_unknown_targets_and_impossible_budgets` returns unit and reports its
-    outcome through its side effects.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn reports_unknown_targets_and_impossible_budgets() {
         assert_eq!(
@@ -1031,40 +810,6 @@ mod tests {
         assert_eq!(err.code, ErrorCode::ByteBudgetTooSmall);
     }
 
-    /*
-    Purpose: Test `fold_ids_are_content_addressed` checks that fold ids are content addressed. It
-    belongs to the folder module, which folds source files into token-budgeted outlines that an
-    agent can expand back to the exact original text. It sits in the domain layer, which holds pure
-    types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `fold_ids_are_content_addressed` keeps the folder module rules in one place so every caller
-      applies them the same way
-    - `fold_ids_are_content_addressed` stays deterministic for the same inputs so repeated agent
-      requests give the same answer
-
-    Validation Steps: None. `fold_ids_are_content_addressed` relies on types that are already
-    validated.
-
-    Domain Errors: None. `fold_ids_are_content_addressed` is infallible and returns no `Result`.
-
-    Parameters: None. `fold_ids_are_content_addressed` takes no arguments.
-
-    Returns: None. `fold_ids_are_content_addressed` returns unit and reports its outcome through its
-    side effects.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn fold_ids_are_content_addressed() {
         let span = ByteSpan::new(1, 9);

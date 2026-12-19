@@ -18,12 +18,12 @@ ranked repo map and change impact reports.
 Use Case Responsibilities:
 - `ImpactApplicationService` keeps the graph module rules in one place so every caller applies them
   the same way
-- `ImpactApplicationService` stays deterministic for the same inputs so repeated agent requests give
-  the same answer
+- `ImpactApplicationService` gives the same answer for the same inputs as long as the files, stores
+  or processes behind it are unchanged
 
-Domain Coordination: `ImpactApplicationService` reads its inputs, applies the graph rules in a fixed
-order and returns the first decisive result, so the outcome depends only on the inputs. This keeps
-the behaviour of `ImpactApplicationService` explicit for every caller in the graph module.
+Domain Coordination: `ImpactApplicationService` combines its inputs with the state read through its
+ports or handles, so results depend on that state as well as on the inputs. This keeps the behaviour
+of `ImpactApplicationService` explicit for every caller in the graph module.
 
 Infrastructure Dependencies:
 - `graph_domain` - a crate this file imports
@@ -37,8 +37,8 @@ weighted symbol graph that powers the ranked repo map and change impact reports.
 application layer, which orchestrates domain rules and ports into use cases without touching storage
 directly.
 
-Transaction Management: `ImpactApplicationService` opens no transaction; it performs no persistence
-of its own and works on values already loaded.
+Transaction Management: `ImpactApplicationService` opens no transaction itself; the repositories
+behind its ports own any transaction.
 
 Error Handling: `ImpactApplicationService` itself has no failure mode; the operations that use it
 return `Result` values with the engine error codes. This keeps the behaviour of
@@ -46,18 +46,18 @@ return `Result` values with the engine error codes. This keeps the behaviour of
 
 Input Validation: None. `ImpactApplicationService` performs no validation of its own.
 
-Output Transformation: `ImpactApplicationService` maps between the in-memory domain values and their
-stored or wire form field by field, without losing information on a round trip.
+Output Transformation: `ImpactApplicationService` derives its result from its inputs; it does not
+convert between a stored or wire form and domain values.
 
 Thread Safety: `ImpactApplicationService` holds plain owned data with no interior mutability, so it
 is `Send` and `Sync` whenever its fields are and can be shared by reference safely.
 
-Testing Support: `ImpactApplicationService` needs no live service to test; tests build its inputs in
-memory and compare the result directly. This keeps the behaviour of `ImpactApplicationService`
-explicit for every caller in the graph module.
+Testing Support: `ImpactApplicationService` needs no network service; tests drive it against a
+temporary directory or in-memory port implementations. This keeps the behaviour of
+`ImpactApplicationService` explicit for every caller in the graph module.
 
 Usage Context:
-- called by the graph presentation layer when a request needs impact application service
+- called by the bridge `Engine` when a request needs impact application service
 - used in tests to exercise impact application service without the full engine
 
 Fields: `ImpactApplicationService` has `graph` (`Box<dyn GraphRepository>`), `diff` (`Box<dyn
@@ -139,7 +139,7 @@ impl ImpactApplicationService {
     `ImpactApplicationService::new` explicit for every caller in the graph module.
 
     Usage Context:
-    - called by the graph presentation layer when a request needs new
+    - called by the bridge `Engine` when a request needs new
     - used in tests to exercise new without the full engine
 
     Visibility: `ImpactApplicationService::new` is public API of the graph application crate;
@@ -186,23 +186,24 @@ impl ImpactApplicationService {
     - `spec` - the spec of type `&DiffSpec`, borrowed for the duration of the call
     - `depth` - the depth of type `Option<usize>`, taken by value
 
-    Workflow Orchestration: `ImpactApplicationService::impact` reads its inputs, applies the graph
-    rules in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `ImpactApplicationService::impact` explicit for every caller
-    in the graph module. The graph module turns indexed definitions and references into a weighted
-    symbol graph that powers the ranked repo map and change impact reports.
+    Workflow Orchestration: `ImpactApplicationService::impact` loads the symbol graph through the
+    `GraphRepository` port and the changed files through the `DiffSource` port, which runs git, so
+    its result depends on that external state as well as on its arguments. This keeps the behaviour
+    of `ImpactApplicationService::impact` explicit for every caller in the graph module. The graph
+    module turns indexed definitions and references into a weighted symbol graph that powers the
+    ranked repo map and change impact reports.
 
-    Domain Coordination: `ImpactApplicationService::impact` reads its inputs, applies the graph
-    rules in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `ImpactApplicationService::impact` explicit for every caller
-    in the graph module.
+    Domain Coordination: `ImpactApplicationService::impact` loads the symbol graph through the
+    `GraphRepository` port and the changed files through the `DiffSource` port, which runs git, so
+    its result depends on that external state as well as on its arguments. This keeps the behaviour
+    of `ImpactApplicationService::impact` explicit for every caller in the graph module.
 
     Infrastructure Coordination:
-    - `ImpactApplicationService::impact` performs no external operation; it works on values already
-      in memory
+    - `ImpactApplicationService::impact` loads the symbol graph through the `GraphRepository` port
+      and the changed files through the `DiffSource` port, which runs git
 
-    Transaction Management: `ImpactApplicationService::impact` opens no transaction; it performs no
-    persistence of its own and works on values already loaded.
+    Transaction Management: `ImpactApplicationService::impact` opens no transaction itself; any
+    persistence happens behind the port it calls, which owns its own transaction handling.
 
     Input Validation: Check `!has_touched_child` and take the early branch when it holds. Check
     `nodes[i].is_test` and take the early branch when it holds. Check `nodes[i].is_test` and take
@@ -212,10 +213,10 @@ impl ImpactApplicationService {
     `EngineError` when the operation is refused. The caller owns the returned value and may keep it
     after `ImpactApplicationService::impact` ends. No partially built value is ever returned.
 
-    Side Effects: `ImpactApplicationService::impact` performs no I/O, touches no global state and
-    leaves its arguments unchanged, so calling it twice with the same input gives the same result.
-    This keeps the behaviour of `ImpactApplicationService::impact` explicit for every caller in the
-    graph module.
+    Side Effects: `ImpactApplicationService::impact` loads the symbol graph through the
+    `GraphRepository` port and the changed files through the `DiffSource` port, which runs git, so
+    its result also depends on that external state. This keeps the behaviour of
+    `ImpactApplicationService::impact` explicit for every caller in the graph module.
 
     Error Handling: `ImpactApplicationService::impact` reports every failure as `EngineError` inside
     the returned `Result` and never panics on bad input; callers match on the error code to decide
@@ -228,12 +229,14 @@ impl ImpactApplicationService {
     Thread Safety: `ImpactApplicationService::impact` takes `&self` and does not mutate shared state
     through it, so concurrent calls on a shared reference are as safe as the receiver type allows.
 
-    Testing Support: `ImpactApplicationService::impact` needs no live service to test; tests build
-    its inputs in memory and compare the result directly. This keeps the behaviour of
-    `ImpactApplicationService::impact` explicit for every caller in the graph module.
+    Testing Support: `ImpactApplicationService::impact` needs no network service, but it loads the
+    symbol graph through the `GraphRepository` port and the changed files through the `DiffSource`
+    port, which runs git, so tests drive it against a temporary directory or in-memory port
+    implementations. This keeps the behaviour of `ImpactApplicationService::impact` explicit for
+    every caller in the graph module.
 
     Usage Context:
-    - called by the graph presentation layer when a request needs impact
+    - called by the bridge `Engine` when a request needs impact
     - used in tests to exercise impact without the full engine
 
     Visibility: `ImpactApplicationService::impact` is public API of the graph application crate;
@@ -244,10 +247,10 @@ impl ImpactApplicationService {
     Generics: None. No generic parameters.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
-    Decision Order: `ImpactApplicationService::impact` reads its inputs, applies the graph rules in
-    a fixed order and returns the first decisive result, so the outcome depends only on the inputs.
-    This keeps the behaviour of `ImpactApplicationService::impact` explicit for every caller in the
-    graph module.
+    Decision Order: `ImpactApplicationService::impact` loads the symbol graph through the
+    `GraphRepository` port and the changed files through the `DiffSource` port, which runs git, so
+    its result depends on that external state as well as on its arguments. This keeps the behaviour
+    of `ImpactApplicationService::impact` explicit for every caller in the graph module.
 
     Budget Enforcement: `ImpactApplicationService::impact` respects the byte budget passed down from
     the request and never renders more output than that budget allows. This keeps the behaviour of
@@ -365,9 +368,9 @@ Parameters:
 - `i` - the i of type `usize`, taken by value
 - `distance` - the distance of type `usize`, taken by value
 
-Transformation Logic: `symbol` maps between the in-memory domain values and their stored or wire
-form field by field, without losing information on a round trip. This keeps the behaviour of
-`symbol` explicit for every caller in the graph module.
+Transformation Logic: `symbol` derives its result from its inputs; it does not convert between a
+stored or wire form and domain values. This keeps the behaviour of `symbol` explicit for every
+caller in the graph module.
 
 Return Value: `ImpactSymbol`, owned by the caller. The caller owns the returned value and may keep
 it after `symbol` ends. No partially built value is ever returned.
@@ -382,7 +385,7 @@ Thread Safety: `symbol` is a free function that keeps no global or static mutabl
 safe to call from several threads at once with independent arguments.
 
 Usage Context:
-- called by the graph presentation layer when a request needs symbol
+- called by the bridge `Engine` when a request needs symbol
 - used in tests to exercise symbol without the full engine
 
 Panics: None. `symbol` does not panic.
@@ -420,9 +423,9 @@ orchestrates domain rules and ports into use cases without touching storage dire
 Parameters:
 - `path` - the path of type `&str`, borrowed for the duration of the call
 
-Transformation Logic: `file_stem` maps between the in-memory domain values and their stored or wire
-form field by field, without losing information on a round trip. This keeps the behaviour of
-`file_stem` explicit for every caller in the graph module.
+Transformation Logic: `file_stem` derives its result from its inputs; it does not convert between a
+stored or wire form and domain values. This keeps the behaviour of `file_stem` explicit for every
+caller in the graph module.
 
 Return Value: `&str`, a borrow tied to the receiver. The caller owns the returned value and may keep
 it after `file_stem` ends. No partially built value is ever returned.
@@ -437,8 +440,8 @@ Thread Safety: `file_stem` is a free function that keeps no global or static mut
 safe to call from several threads at once with independent arguments.
 
 Usage Context:
-- called by the graph presentation layer when a request needs file stem
-- used in tests to exercise file stem without the full engine
+- called by the bridge `Engine` when a request needs file stem
+- not referenced directly by any test
 
 Panics: None. `file_stem` does not panic.
 
@@ -469,9 +472,9 @@ Parameters:
 - `test_path` - the test path of type `&str`, borrowed for the duration of the call
 - `stem` - the stem of type `&str`, borrowed for the duration of the call
 
-Transformation Logic: `is_test_file_for` maps between the in-memory domain values and their stored
-or wire form field by field, without losing information on a round trip. This keeps the behaviour of
-`is_test_file_for` explicit for every caller in the graph module.
+Transformation Logic: `is_test_file_for` derives its result from its inputs; it does not convert
+between a stored or wire form and domain values. This keeps the behaviour of `is_test_file_for`
+explicit for every caller in the graph module.
 
 Return Value: `bool`, true when the condition holds and false otherwise. The caller owns the
 returned value and may keep it after `is_test_file_for` ends.
@@ -486,8 +489,8 @@ Thread Safety: `is_test_file_for` is a free function that keeps no global or sta
 so it is safe to call from several threads at once with independent arguments.
 
 Usage Context:
-- called by the graph presentation layer when a request needs is test file for
-- used in tests to exercise is test file for without the full engine
+- called by the bridge `Engine` when a request needs is test file for
+- not referenced directly by any test
 
 Panics: None. `is_test_file_for` does not panic.
 
@@ -528,9 +531,9 @@ Parameters:
 - `graph` - the graph of type `&SymbolGraph`, borrowed for the duration of the call
 - `i` - the i of type `usize`, taken by value
 
-Transformation Logic: `run_hint` maps between the in-memory domain values and their stored or wire
-form field by field, without losing information on a round trip. This keeps the behaviour of
-`run_hint` explicit for every caller in the graph module.
+Transformation Logic: `run_hint` derives its result from its inputs; it does not convert between a
+stored or wire form and domain values. This keeps the behaviour of `run_hint` explicit for every
+caller in the graph module.
 
 Return Value: `String`, owned by the caller. The caller owns the returned value and may keep it
 after `run_hint` ends. No partially built value is ever returned.
@@ -545,8 +548,8 @@ Thread Safety: `run_hint` is a free function that keeps no global or static muta
 safe to call from several threads at once with independent arguments.
 
 Usage Context:
-- called by the graph presentation layer when a request needs run hint
-- used in tests to exercise run hint without the full engine
+- called by the bridge `Engine` when a request needs run hint
+- not referenced directly by any test
 
 Panics: None. `run_hint` does not panic.
 

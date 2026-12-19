@@ -85,19 +85,17 @@ impl ContentHash {
 }
 
 /*
-Purpose: The `tests` module holds `is_stable_and_sensitive`. It belongs to the shared-contracts
-module, which holds the shared wire contracts every crate agrees on - identity, limits, the MCP tool
-catalog, JSON encoding and the engine error codes.
+Purpose: The `tests` module holds the unit tests of `content_hash.rs`: `is_stable_and_sensitive`. It
+is compiled only under `cfg(test)`, so it is not part of the built library, and it reaches the
+private items of the file through `use super::*`. Following the [test_code] rule, the test functions
+inside it carry no item comments; their names say what they check. The tests build every value they
+need in memory, call the items under test directly and compare the results with assertions, so a
+failure points at the exact item and input that broke.
 */
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /*
-    Purpose: Test `is_stable_and_sensitive` checks that is stable and sensitive. It belongs to the
-    shared-contracts module, which holds the shared wire contracts every crate agrees on - identity,
-    limits, the MCP tool catalog, JSON encoding and the engine error codes.
-    */
     #[test]
     fn is_stable_and_sensitive() {
         let a = ContentHash::of(b"fn main() {}");

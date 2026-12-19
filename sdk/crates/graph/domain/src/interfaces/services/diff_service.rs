@@ -10,10 +10,10 @@ repo map and change impact reports. It sits in the domain layer, which holds pur
 and performs no I/O.
 
 Business Rules: `DiffSource` keeps the graph module rules in one place so every caller applies them
-the same way. `DiffSource` stays deterministic for the same inputs so repeated agent requests give
-the same answer. This keeps the behaviour of `DiffSource` explicit for every caller in the graph
-module. The graph module turns indexed definitions and references into a weighted symbol graph that
-powers the ranked repo map and change impact reports.
+the same way. `DiffSource` gives the same answer for the same inputs as long as the files, stores or
+processes behind it are unchanged. This keeps the behaviour of `DiffSource` explicit for every
+caller in the graph module. The graph module turns indexed definitions and references into a
+weighted symbol graph that powers the ranked repo map and change impact reports.
 
 Contract Guarantees:
 - `DiffSource` never returns a value that breaks the invariants of its own type
@@ -21,8 +21,8 @@ Contract Guarantees:
 
 Implementation Responsibilities:
 - `DiffSource` keeps the graph module rules in one place so every caller applies them the same way
-- `DiffSource` stays deterministic for the same inputs so repeated agent requests give the same
-  answer
+- `DiffSource` gives the same answer for the same inputs as long as the files, stores or processes
+  behind it are unchanged
 
 Usage Context:
 - called by the graph application services when a request needs diff source
@@ -51,18 +51,19 @@ pub trait DiffSource {
     symbol graph that powers the ranked repo map and change impact reports. It sits in the domain
     layer, which holds pure types and rules and performs no I/O.
 
-    Algorithm: `DiffSource::changes` reads its inputs, applies the graph rules in a fixed order and
-    returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `DiffSource::changes` is a port method whose adapter runs the `git` executable as a
+    child process, so its result depends on that external state as well as on its arguments.
 
     Business Rules Applied: `DiffSource::changes` keeps the graph module rules in one place so every
-    caller applies them the same way. `DiffSource::changes` stays deterministic for the same inputs
-    so repeated agent requests give the same answer.
+    caller applies them the same way. `DiffSource::changes` gives the same answer for the same
+    inputs as long as the external state it reads is unchanged.
 
     Validation Steps: `DiffSource::changes` performs no runtime validation of its own; the types of
     its inputs already carry every invariant it needs, so invalid values cannot reach it. This keeps
     the behaviour of `DiffSource::changes` explicit for every caller in the graph module.
 
-    Side Effects: None. `DiffSource::changes` is pure.
+    Side Effects: `DiffSource::changes` is a port method whose adapter runs the `git` executable as
+    a child process.
 
     Domain Errors:
     - `EngineError` when the input or the underlying resource cannot satisfy the request
@@ -74,19 +75,19 @@ pub trait DiffSource {
     after a successful call the result satisfies the invariants of its type and the inputs are
     unchanged.
 
-    Performance: `DiffSource::changes` runs in constant time apart from the allocation of the value
-    it returns.
+    Performance: The cost of `DiffSource::changes` is dominated by I/O: it is a port method whose
+    adapter runs the `git` executable as a child process.
 
     Thread Safety: `DiffSource::changes` takes `&self` and does not mutate shared state through it,
     so concurrent calls on a shared reference are as safe as the receiver type allows.
 
     Business Impact: `DiffSource::changes` keeps the graph module rules in one place so every caller
-    applies them the same way. `DiffSource::changes` stays deterministic for the same inputs so
-    repeated agent requests give the same answer.
+    applies them the same way. `DiffSource::changes` gives the same answer for the same inputs as
+    long as the external state it reads is unchanged.
 
     Domain Standards: `DiffSource::changes` keeps the graph module rules in one place so every
-    caller applies them the same way. `DiffSource::changes` stays deterministic for the same inputs
-    so repeated agent requests give the same answer.
+    caller applies them the same way. `DiffSource::changes` gives the same answer for the same
+    inputs as long as the external state it reads is unchanged.
 
     Parameters:
     - `spec` - the spec of type `&DiffSpec`, borrowed for the duration of the call;

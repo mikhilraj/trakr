@@ -2,18 +2,18 @@
 //! process arguments to the command-line interface.
 
 /*
-Module Title: the engine Root Wiring
+Module Title: Engine Root Wiring
 
-Module Description: Concrete adapters for one repository root. It belongs to the composition-root module, which
-is the composition root that wires the infrastructure adapters into the application services and
+Module Description: Concrete adapters for one repository root. It belongs to the composition
+root that wires the infrastructure adapters into the application services and
 starts the presentation layer.
 
 Application Responsibility:
-- `wiring` gathers the wiring items of the the engine root crate under one path
+- `wiring` gathers the wiring items of the engine root crate under one path
 - `wiring` keeps each wiring item in its own file so every item has one home
 
 Key Constants:
-- `build_engine` - the build engine item
+- `build_engine` - no constants live here; this is the public function that builds the engine
 
 Cross-Cutting Usage:
 - import items through the `wiring` path from the calling crates rather than reaching into private
@@ -21,7 +21,7 @@ Cross-Cutting Usage:
 - add a new wiring item as its own file under this module and declare it in its `mod.rs`
 
 Workflow Requirements:
-- `wiring` gathers the wiring items of the the engine root crate under one path
+- `wiring` gathers the wiring items of the engine root crate under one path
 - `wiring` keeps each wiring item in its own file so every item has one home
 
 Usage Guidelines: Import items through the `wiring` path from the calling crates rather than
@@ -44,32 +44,33 @@ Related_tickets: N/A
 mod wiring;
 
 /*
-Purpose: The function `main` performs the main operation. It belongs to the composition-root module, which is
-the composition root that wires the infrastructure adapters into the application services and starts
-the presentation layer. It sits in the composition root, which owns wiring and process start-up.
+Purpose: The process entry point. It collects the command-line arguments, hands them to the
+command-line interface together with the engine factory, and exits the process with the status code
+the interface returns. It sits in the composition root, which owns wiring and process start-up.
 
-Parameters: None. `main` takes no arguments.
+Parameters: None. `main` takes no arguments; it reads them from `std::env::args`.
 
-Transformation Logic: `main` maps between the in-memory domain values and their stored or wire form
-field by field, without losing information on a round trip. This keeps the behaviour of `main`
-explicit for every caller in the composition-root module.
+Transformation Logic: `main` drops the program name from the process arguments, passes the rest to
+`bridge_presentation::run` with `wiring::build_engine` as the engine factory, and turns the returned
+code into the process exit status.
 
-Return Value: None. `main` returns unit and reports its outcome through its side effects.
+Return Value: None. `main` never returns normally; it ends the process with `std::process::exit`.
 
-Error Handling: `main` has no failure path that returns an error; inputs that cannot be handled fall
-back to a well-defined default value. This keeps the behaviour of `main` explicit for every caller
-in the composition-root module.
+Error Handling: `main` returns no error value. Failures inside the command are reported by the
+command-line interface on standard error and through a non-zero exit status.
 
-Side Effects: None. `main` is pure.
+Side Effects: `main` reads the process arguments, runs the command-line interface (which may read
+and write the workspace, the local stores and the standard streams) and exits the process.
 
-Thread Safety: `main` is a free function that keeps no global or static mutable state, so it is safe
-to call from several threads at once with independent arguments.
+Thread Safety: `main` runs once on the main thread at process start; it keeps no global mutable
+state of its own.
 
 Usage Context:
-- called by the engine application services when a request needs main
-- used in tests to exercise main without the full engine
+- called by the Rust runtime when the binary starts
+- exercised end to end by `sdk/tests/e2e.rs`, which runs the built binary
 
-Panics: None. `main` does not panic.
+Panics: None. `main` itself calls no panicking function; the command-line interface reports its
+errors through the exit status.
 
 Generics: None. No generic parameters.
 Lifetimes: None. No explicit lifetimes; elision covers every borrow.

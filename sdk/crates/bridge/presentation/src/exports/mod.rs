@@ -25,9 +25,9 @@ Contents:
 - `run` - the run item
 - `run_with` - the run with item
 
-Performance Considerations: `cli_api` runs in constant time apart from the allocation of the value
-it returns. No background threads or caches are created by this item. This keeps the behaviour of
-`cli_api` explicit for every caller in the bridge module.
+Performance Considerations: The cost of each item in `cli_api` is stated on that item. No background
+threads or caches are created by this item. This keeps the behaviour of `cli_api` explicit for every
+caller in the bridge module.
 
 Error Handling: `cli_api` itself has no failure mode; the operations that use it return `Result`
 values with the engine error codes. This keeps the behaviour of `cli_api` explicit for every caller
@@ -90,9 +90,9 @@ Contents:
 - `serve` - the serve item
 - `handle_line` - the handle line item
 
-Performance Considerations: `mcp_server_api` runs in constant time apart from the allocation of the
-value it returns. No background threads or caches are created by this item. This keeps the behaviour
-of `mcp_server_api` explicit for every caller in the bridge module.
+Performance Considerations: The cost of each item in `mcp_server_api` is stated on that item. No
+background threads or caches are created by this item. This keeps the behaviour of `mcp_server_api`
+explicit for every caller in the bridge module.
 
 Error Handling: `mcp_server_api` itself has no failure mode; the operations that use it return
 `Result` values with the engine error codes. This keeps the behaviour of `mcp_server_api` explicit

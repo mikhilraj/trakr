@@ -14,12 +14,12 @@ exposes the engine to coding agents through the command-line interface and the s
 Use Case Responsibilities:
 - `HostSetupApplicationService` keeps the bridge module rules in one place so every caller applies
   them the same way
-- `HostSetupApplicationService` stays deterministic for the same inputs so repeated agent requests
-  give the same answer
+- `HostSetupApplicationService` gives the same answer for the same inputs as long as the files,
+  stores or processes behind it are unchanged
 
-Domain Coordination: `HostSetupApplicationService` reads its inputs, applies the bridge rules in a
-fixed order and returns the first decisive result, so the outcome depends only on the inputs. This
-keeps the behaviour of `HostSetupApplicationService` explicit for every caller in the bridge module.
+Domain Coordination: `HostSetupApplicationService` combines its inputs with the state read through
+its ports or handles, so results depend on that state as well as on the inputs. This keeps the
+behaviour of `HostSetupApplicationService` explicit for every caller in the bridge module.
 
 Infrastructure Dependencies:
 - `bridge_domain` - a crate this file imports
@@ -33,8 +33,8 @@ install). It belongs to the bridge module, which exposes the engine to coding ag
 command-line interface and the stdio MCP server. It sits in the application layer, which
 orchestrates domain rules and ports into use cases without touching storage directly.
 
-Transaction Management: `HostSetupApplicationService` opens no transaction; it performs no
-persistence of its own and works on values already loaded.
+Transaction Management: `HostSetupApplicationService` opens no transaction itself; the repositories
+behind its ports own any transaction.
 
 Error Handling: `HostSetupApplicationService` itself has no failure mode; the operations that use it
 return `Result` values with the engine error codes. This keeps the behaviour of
@@ -42,19 +42,19 @@ return `Result` values with the engine error codes. This keeps the behaviour of
 
 Input Validation: None. `HostSetupApplicationService` performs no validation of its own.
 
-Output Transformation: `HostSetupApplicationService` maps between the in-memory domain values and
-their stored or wire form field by field, without losing information on a round trip.
+Output Transformation: `HostSetupApplicationService` derives its result from its inputs; it does not
+convert between a stored or wire form and domain values.
 
 Thread Safety: `HostSetupApplicationService` holds plain owned data with no interior mutability, so
 it is `Send` and `Sync` whenever its fields are and can be shared by reference safely.
 
-Testing Support: `HostSetupApplicationService` needs no live service to test; tests build its inputs
-in memory and compare the result directly. This keeps the behaviour of `HostSetupApplicationService`
-explicit for every caller in the bridge module.
+Testing Support: `HostSetupApplicationService` needs no network service; tests drive it against a
+temporary directory or in-memory port implementations. This keeps the behaviour of
+`HostSetupApplicationService` explicit for every caller in the bridge module.
 
 Usage Context:
 - called by the bridge presentation layer when a request needs host setup application service
-- used in tests to exercise host setup application service without the full engine
+- not referenced directly by any test
 
 Fields: `HostSetupApplicationService` has `files` (`Box<dyn HostConfigFiles>`), `diagnostics`
 (`Box<dyn Diagnostics>`), `launch` (`ServerLaunch`). Each field is set once at construction and read
@@ -139,7 +139,7 @@ impl HostSetupApplicationService {
 
     Usage Context:
     - called by the bridge presentation layer when a request needs new
-    - used in tests to exercise new without the full engine
+    - not referenced directly by any test
 
     Visibility: `HostSetupApplicationService::new` is public API of the bridge application crate;
     changing its signature is a breaking change for its callers within the workspace.
@@ -188,23 +188,24 @@ impl HostSetupApplicationService {
     - `hosts` - the hosts of type `&[String]`, borrowed for the duration of the call
     - `dry_run` - the dry run of type `bool`, taken by value
 
-    Workflow Orchestration: `HostSetupApplicationService::connect` reads its inputs, applies the
-    bridge rules in a fixed order and returns the first decisive result, so the outcome depends only
-    on the inputs. This keeps the behaviour of `HostSetupApplicationService::connect` explicit for
-    every caller in the bridge module. The bridge module exposes the engine to coding agents through
-    the command-line interface and the stdio MCP server.
+    Workflow Orchestration: `HostSetupApplicationService::connect` reads and, unless `dry_run` is
+    set, writes agent host config files through the `HostConfigFiles` port, so its result depends on
+    that external state as well as on its arguments. This keeps the behaviour of
+    `HostSetupApplicationService::connect` explicit for every caller in the bridge module. The
+    bridge module exposes the engine to coding agents through the command-line interface and the
+    stdio MCP server.
 
-    Domain Coordination: `HostSetupApplicationService::connect` reads its inputs, applies the bridge
-    rules in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `HostSetupApplicationService::connect` explicit for every
-    caller in the bridge module.
+    Domain Coordination: `HostSetupApplicationService::connect` reads and, unless `dry_run` is set,
+    writes agent host config files through the `HostConfigFiles` port, so its result depends on that
+    external state as well as on its arguments. This keeps the behaviour of
+    `HostSetupApplicationService::connect` explicit for every caller in the bridge module.
 
     Infrastructure Coordination:
-    - `HostSetupApplicationService::connect` performs no external operation; it works on values
-      already in memory
+    - `HostSetupApplicationService::connect` reads and, unless `dry_run` is set, writes agent host
+      config files through the `HostConfigFiles` port
 
-    Transaction Management: `HostSetupApplicationService::connect` opens no transaction; it performs
-    no persistence of its own and works on values already loaded.
+    Transaction Management: `HostSetupApplicationService::connect` opens no transaction itself; any
+    persistence happens behind the port it calls, which owns its own transaction handling.
 
     Input Validation: Check `hosts.is_empty()` and take the early branch when it holds. Check
     `selected.is_empty()` and take the early branch when it holds. Check `changed && !dry_run` and
@@ -214,10 +215,10 @@ impl HostSetupApplicationService {
     operation is refused. The caller owns the returned value and may keep it after
     `HostSetupApplicationService::connect` ends. No partially built value is ever returned.
 
-    Side Effects: `HostSetupApplicationService::connect` performs no I/O, touches no global state
-    and leaves its arguments unchanged, so calling it twice with the same input gives the same
-    result. This keeps the behaviour of `HostSetupApplicationService::connect` explicit for every
-    caller in the bridge module.
+    Side Effects: `HostSetupApplicationService::connect` reads and, unless `dry_run` is set, writes
+    agent host config files through the `HostConfigFiles` port, so its result also depends on that
+    external state. This keeps the behaviour of `HostSetupApplicationService::connect` explicit for
+    every caller in the bridge module.
 
     Error Handling: `HostSetupApplicationService::connect` reports every failure as `EngineError`
     inside the returned `Result` and never panics on bad input; callers match on the error code to
@@ -231,13 +232,15 @@ impl HostSetupApplicationService {
     state through it, so concurrent calls on a shared reference are as safe as the receiver type
     allows.
 
-    Testing Support: `HostSetupApplicationService::connect` needs no live service to test; tests
-    build its inputs in memory and compare the result directly. This keeps the behaviour of
-    `HostSetupApplicationService::connect` explicit for every caller in the bridge module.
+    Testing Support: `HostSetupApplicationService::connect` needs no network service, but it reads
+    and, unless `dry_run` is set, writes agent host config files through the `HostConfigFiles` port,
+    so tests drive it against a temporary directory or in-memory port implementations. This keeps
+    the behaviour of `HostSetupApplicationService::connect` explicit for every caller in the bridge
+    module.
 
     Usage Context:
     - called by the bridge presentation layer when a request needs connect
-    - used in tests to exercise connect without the full engine
+    - not referenced directly by any test
 
     Visibility: `HostSetupApplicationService::connect` is public API of the bridge application
     crate; changing its signature is a breaking change for its callers within the workspace.
@@ -247,10 +250,10 @@ impl HostSetupApplicationService {
     Generics: None. No generic parameters.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
-    Decision Order: `HostSetupApplicationService::connect` reads its inputs, applies the bridge
-    rules in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `HostSetupApplicationService::connect` explicit for every
-    caller in the bridge module.
+    Decision Order: `HostSetupApplicationService::connect` reads and, unless `dry_run` is set,
+    writes agent host config files through the `HostConfigFiles` port, so its result depends on that
+    external state as well as on its arguments. This keeps the behaviour of
+    `HostSetupApplicationService::connect` explicit for every caller in the bridge module.
 
     Budget Enforcement: `HostSetupApplicationService::connect` respects the byte budget passed down
     from the request and never renders more output than that budget allows. This keeps the behaviour
@@ -332,23 +335,24 @@ impl HostSetupApplicationService {
     Parameters: None. `HostSetupApplicationService::doctor` takes no arguments besides the `&self`
     receiver.
 
-    Workflow Orchestration: `HostSetupApplicationService::doctor` reads its inputs, applies the
-    bridge rules in a fixed order and returns the first decisive result, so the outcome depends only
-    on the inputs. This keeps the behaviour of `HostSetupApplicationService::doctor` explicit for
-    every caller in the bridge module. The bridge module exposes the engine to coding agents through
-    the command-line interface and the stdio MCP server.
+    Workflow Orchestration: `HostSetupApplicationService::doctor` runs the environment checks of the
+    `EnvironmentDiagnostics` port, which start child processes and read local files, so its result
+    depends on that external state as well as on its arguments. This keeps the behaviour of
+    `HostSetupApplicationService::doctor` explicit for every caller in the bridge module. The bridge
+    module exposes the engine to coding agents through the command-line interface and the stdio MCP
+    server.
 
-    Domain Coordination: `HostSetupApplicationService::doctor` reads its inputs, applies the bridge
-    rules in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `HostSetupApplicationService::doctor` explicit for every
-    caller in the bridge module.
+    Domain Coordination: `HostSetupApplicationService::doctor` runs the environment checks of the
+    `EnvironmentDiagnostics` port, which start child processes and read local files, so its result
+    depends on that external state as well as on its arguments. This keeps the behaviour of
+    `HostSetupApplicationService::doctor` explicit for every caller in the bridge module.
 
     Infrastructure Coordination:
-    - `HostSetupApplicationService::doctor` performs no external operation; it works on values
-      already in memory
+    - `HostSetupApplicationService::doctor` runs the environment checks of the
+      `EnvironmentDiagnostics` port, which start child processes and read local files
 
-    Transaction Management: `HostSetupApplicationService::doctor` opens no transaction; it performs
-    no persistence of its own and works on values already loaded.
+    Transaction Management: `HostSetupApplicationService::doctor` opens no transaction itself; any
+    persistence happens behind the port it calls, which owns its own transaction handling.
 
     Input Validation: None. `HostSetupApplicationService::doctor` performs no validation of its own.
 
@@ -357,10 +361,10 @@ impl HostSetupApplicationService {
     This keeps the behaviour of `HostSetupApplicationService::doctor` explicit for every caller in
     the bridge module.
 
-    Side Effects: `HostSetupApplicationService::doctor` performs no I/O, touches no global state and
-    leaves its arguments unchanged, so calling it twice with the same input gives the same result.
-    This keeps the behaviour of `HostSetupApplicationService::doctor` explicit for every caller in
-    the bridge module.
+    Side Effects: `HostSetupApplicationService::doctor` runs the environment checks of the
+    `EnvironmentDiagnostics` port, which start child processes and read local files, so its result
+    also depends on that external state. This keeps the behaviour of
+    `HostSetupApplicationService::doctor` explicit for every caller in the bridge module.
 
     Error Handling: `HostSetupApplicationService::doctor` has no failure path that returns an error;
     inputs that cannot be handled fall back to a well-defined default value. This keeps the
@@ -374,13 +378,15 @@ impl HostSetupApplicationService {
     state through it, so concurrent calls on a shared reference are as safe as the receiver type
     allows.
 
-    Testing Support: `HostSetupApplicationService::doctor` needs no live service to test; tests
-    build its inputs in memory and compare the result directly. This keeps the behaviour of
-    `HostSetupApplicationService::doctor` explicit for every caller in the bridge module.
+    Testing Support: `HostSetupApplicationService::doctor` needs no network service, but it runs the
+    environment checks of the `EnvironmentDiagnostics` port, which start child processes and read
+    local files, so tests drive it against a temporary directory or in-memory port implementations.
+    This keeps the behaviour of `HostSetupApplicationService::doctor` explicit for every caller in
+    the bridge module.
 
     Usage Context:
     - called by the bridge presentation layer when a request needs doctor
-    - used in tests to exercise doctor without the full engine
+    - not referenced directly by any test
 
     Visibility: `HostSetupApplicationService::doctor` is public API of the bridge application crate;
     changing its signature is a breaking change for its callers within the workspace.
@@ -390,10 +396,10 @@ impl HostSetupApplicationService {
     Generics: None. No generic parameters.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
-    Decision Order: `HostSetupApplicationService::doctor` reads its inputs, applies the bridge rules
-    in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `HostSetupApplicationService::doctor` explicit for every
-    caller in the bridge module.
+    Decision Order: `HostSetupApplicationService::doctor` runs the environment checks of the
+    `EnvironmentDiagnostics` port, which start child processes and read local files, so its result
+    depends on that external state as well as on its arguments. This keeps the behaviour of
+    `HostSetupApplicationService::doctor` explicit for every caller in the bridge module.
 
     Budget Enforcement: `HostSetupApplicationService::doctor` respects the byte budget passed down
     from the request and never renders more output than that budget allows. This keeps the behaviour

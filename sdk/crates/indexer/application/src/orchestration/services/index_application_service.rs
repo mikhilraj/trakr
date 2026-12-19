@@ -20,12 +20,12 @@ records their symbols and references in the local index.
 Use Case Responsibilities:
 - `IndexApplicationService` keeps the indexer module rules in one place so every caller applies them
   the same way
-- `IndexApplicationService` stays deterministic for the same inputs so repeated agent requests give
-  the same answer
+- `IndexApplicationService` gives the same answer for the same inputs as long as the files, stores
+  or processes behind it are unchanged
 
-Domain Coordination: `IndexApplicationService` reads its inputs, applies the indexer rules in a
-fixed order and returns the first decisive result, so the outcome depends only on the inputs. This
-keeps the behaviour of `IndexApplicationService` explicit for every caller in the indexer module.
+Domain Coordination: `IndexApplicationService` combines its inputs with the state read through its
+ports or handles, so results depend on that state as well as on the inputs. This keeps the behaviour
+of `IndexApplicationService` explicit for every caller in the indexer module.
 
 Infrastructure Dependencies:
 - `indexer_domain` - a crate this file imports
@@ -40,8 +40,8 @@ files with tree-sitter and records their symbols and references in the local ind
 application layer, which orchestrates domain rules and ports into use cases without touching storage
 directly.
 
-Transaction Management: `IndexApplicationService` opens no transaction; it performs no persistence
-of its own and works on values already loaded.
+Transaction Management: `IndexApplicationService` opens no transaction itself; the repositories
+behind its ports own any transaction.
 
 Error Handling: `IndexApplicationService` itself has no failure mode; the operations that use it
 return `Result` values with the engine error codes. This keeps the behaviour of
@@ -49,18 +49,18 @@ return `Result` values with the engine error codes. This keeps the behaviour of
 
 Input Validation: None. `IndexApplicationService` performs no validation of its own.
 
-Output Transformation: `IndexApplicationService` maps between the in-memory domain values and their
-stored or wire form field by field, without losing information on a round trip.
+Output Transformation: `IndexApplicationService` derives its result from its inputs; it does not
+convert between a stored or wire form and domain values.
 
 Thread Safety: `IndexApplicationService` holds plain owned data with no interior mutability, so it
 is `Send` and `Sync` whenever its fields are and can be shared by reference safely.
 
-Testing Support: `IndexApplicationService` needs no live service to test; tests build its inputs in
-memory and compare the result directly. This keeps the behaviour of `IndexApplicationService`
-explicit for every caller in the indexer module.
+Testing Support: `IndexApplicationService` needs no network service; tests drive it against a
+temporary directory or in-memory port implementations. This keeps the behaviour of
+`IndexApplicationService` explicit for every caller in the indexer module.
 
 Usage Context:
-- called by the indexer presentation layer when a request needs index application service
+- called by the bridge `Engine` when a request needs index application service
 - used in tests to exercise index application service without the full engine
 
 Fields: `IndexApplicationService` has `tree` (`Box<dyn SourceTree>`), `parser` (`Box<dyn
@@ -145,7 +145,7 @@ impl IndexApplicationService {
     `IndexApplicationService::new` explicit for every caller in the indexer module.
 
     Usage Context:
-    - called by the indexer presentation layer when a request needs new
+    - called by the bridge `Engine` when a request needs new
     - used in tests to exercise new without the full engine
 
     Visibility: `IndexApplicationService::new` is public API of the indexer application crate;
@@ -195,23 +195,24 @@ impl IndexApplicationService {
     Parameters:
     - `force` - the force of type `bool`, taken by value
 
-    Workflow Orchestration: `IndexApplicationService::index` reads its inputs, applies the indexer
-    rules in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `IndexApplicationService::index` explicit for every caller
-    in the indexer module. The indexer module walks the workspace, parses supported source files
-    with tree-sitter and records their symbols and references in the local index.
+    Workflow Orchestration: `IndexApplicationService::index` walks and reads the workspace through
+    the `SourceTree` port and writes the index through the `IndexRepository` port, so its result
+    depends on that external state as well as on its arguments. This keeps the behaviour of
+    `IndexApplicationService::index` explicit for every caller in the indexer module. The indexer
+    module walks the workspace, parses supported source files with tree-sitter and records their
+    symbols and references in the local index.
 
-    Domain Coordination: `IndexApplicationService::index` reads its inputs, applies the indexer
-    rules in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `IndexApplicationService::index` explicit for every caller
-    in the indexer module.
+    Domain Coordination: `IndexApplicationService::index` walks and reads the workspace through the
+    `SourceTree` port and writes the index through the `IndexRepository` port, so its result depends
+    on that external state as well as on its arguments. This keeps the behaviour of
+    `IndexApplicationService::index` explicit for every caller in the indexer module.
 
     Infrastructure Coordination:
-    - `IndexApplicationService::index` performs no external operation; it works on values already in
-      memory
+    - `IndexApplicationService::index` walks and reads the workspace through the `SourceTree` port
+      and writes the index through the `IndexRepository` port
 
-    Transaction Management: `IndexApplicationService::index` opens no transaction; it performs no
-    persistence of its own and works on values already loaded.
+    Transaction Management: `IndexApplicationService::index` opens no transaction itself; any
+    persistence happens behind the port it calls, which owns its own transaction handling.
 
     Input Validation: Check `!force && known.get(&file.path) == Some(&hash)` and take the early
     branch when it holds. Check `!seen.contains(path)` and take the early branch when it holds.
@@ -221,10 +222,10 @@ impl IndexApplicationService {
     `EngineError` when the operation is refused. The caller owns the returned value and may keep it
     after `IndexApplicationService::index` ends. No partially built value is ever returned.
 
-    Side Effects: `IndexApplicationService::index` performs no I/O, touches no global state and
-    leaves its arguments unchanged, so calling it twice with the same input gives the same result.
-    This keeps the behaviour of `IndexApplicationService::index` explicit for every caller in the
-    indexer module.
+    Side Effects: `IndexApplicationService::index` walks and reads the workspace through the
+    `SourceTree` port and writes the index through the `IndexRepository` port, so its result also
+    depends on that external state. This keeps the behaviour of `IndexApplicationService::index`
+    explicit for every caller in the indexer module.
 
     Error Handling: `IndexApplicationService::index` reports every failure as `EngineError` inside
     the returned `Result` and never panics on bad input; callers match on the error code to decide
@@ -237,12 +238,14 @@ impl IndexApplicationService {
     Thread Safety: `IndexApplicationService::index` takes `&self` and does not mutate shared state
     through it, so concurrent calls on a shared reference are as safe as the receiver type allows.
 
-    Testing Support: `IndexApplicationService::index` needs no live service to test; tests build its
-    inputs in memory and compare the result directly. This keeps the behaviour of
-    `IndexApplicationService::index` explicit for every caller in the indexer module.
+    Testing Support: `IndexApplicationService::index` needs no network service, but it walks and
+    reads the workspace through the `SourceTree` port and writes the index through the
+    `IndexRepository` port, so tests drive it against a temporary directory or in-memory port
+    implementations. This keeps the behaviour of `IndexApplicationService::index` explicit for every
+    caller in the indexer module.
 
     Usage Context:
-    - called by the indexer presentation layer when a request needs index
+    - called by the bridge `Engine` when a request needs index
     - used in tests to exercise index without the full engine
 
     Visibility: `IndexApplicationService::index` is public API of the indexer application crate;
@@ -253,10 +256,10 @@ impl IndexApplicationService {
     Generics: None. No generic parameters.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
-    Decision Order: `IndexApplicationService::index` reads its inputs, applies the indexer rules in
-    a fixed order and returns the first decisive result, so the outcome depends only on the inputs.
-    This keeps the behaviour of `IndexApplicationService::index` explicit for every caller in the
-    indexer module.
+    Decision Order: `IndexApplicationService::index` walks and reads the workspace through the
+    `SourceTree` port and writes the index through the `IndexRepository` port, so its result depends
+    on that external state as well as on its arguments. This keeps the behaviour of
+    `IndexApplicationService::index` explicit for every caller in the indexer module.
 
     Budget Enforcement: `IndexApplicationService::index` respects the byte budget passed down from
     the request and never renders more output than that budget allows. This keeps the behaviour of
@@ -344,23 +347,22 @@ impl IndexApplicationService {
     - `kind` - the kind of type `Option<&str>`, taken by value
     - `language` - the language of type `Option<&str>`, taken by value
 
-    Workflow Orchestration: `IndexApplicationService::search` reads its inputs, applies the indexer
-    rules in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `IndexApplicationService::search` explicit for every caller
-    in the indexer module. The indexer module walks the workspace, parses supported source files
-    with tree-sitter and records their symbols and references in the local index.
+    Workflow Orchestration: `IndexApplicationService::search` reads the index through the
+    `IndexRepository` port, so its result depends on that external state as well as on its
+    arguments. This keeps the behaviour of `IndexApplicationService::search` explicit for every
+    caller in the indexer module. The indexer module walks the workspace, parses supported source
+    files with tree-sitter and records their symbols and references in the local index.
 
-    Domain Coordination: `IndexApplicationService::search` reads its inputs, applies the indexer
-    rules in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `IndexApplicationService::search` explicit for every caller
-    in the indexer module.
+    Domain Coordination: `IndexApplicationService::search` reads the index through the
+    `IndexRepository` port, so its result depends on that external state as well as on its
+    arguments. This keeps the behaviour of `IndexApplicationService::search` explicit for every
+    caller in the indexer module.
 
     Infrastructure Coordination:
-    - `IndexApplicationService::search` performs no external operation; it works on values already
-      in memory
+    - `IndexApplicationService::search` reads the index through the `IndexRepository` port
 
-    Transaction Management: `IndexApplicationService::search` opens no transaction; it performs no
-    persistence of its own and works on values already loaded.
+    Transaction Management: `IndexApplicationService::search` opens no transaction itself; any
+    persistence happens behind the port it calls, which owns its own transaction handling.
 
     Input Validation: Check `query.trim().is_empty()` and take the early branch when it holds.
 
@@ -368,28 +370,28 @@ impl IndexApplicationService {
     `EngineError` when the operation is refused. The caller owns the returned value and may keep it
     after `IndexApplicationService::search` ends. No partially built value is ever returned.
 
-    Side Effects: `IndexApplicationService::search` performs no I/O, touches no global state and
-    leaves its arguments unchanged, so calling it twice with the same input gives the same result.
-    This keeps the behaviour of `IndexApplicationService::search` explicit for every caller in the
-    indexer module.
+    Side Effects: `IndexApplicationService::search` reads the index through the `IndexRepository`
+    port, so its result also depends on that external state. This keeps the behaviour of
+    `IndexApplicationService::search` explicit for every caller in the indexer module.
 
     Error Handling: `IndexApplicationService::search` reports every failure as `EngineError` inside
     the returned `Result` and never panics on bad input; callers match on the error code to decide
     how to recover. Fallible inner calls are propagated with the `?` operator so their original code
     is preserved.
 
-    Performance Characteristics: `IndexApplicationService::search` runs in constant time apart from
-    the allocation of the value it returns.
+    Performance Characteristics: The cost of `IndexApplicationService::search` is dominated by I/O:
+    it reads the index through the `IndexRepository` port.
 
     Thread Safety: `IndexApplicationService::search` takes `&self` and does not mutate shared state
     through it, so concurrent calls on a shared reference are as safe as the receiver type allows.
 
-    Testing Support: `IndexApplicationService::search` needs no live service to test; tests build
-    its inputs in memory and compare the result directly. This keeps the behaviour of
-    `IndexApplicationService::search` explicit for every caller in the indexer module.
+    Testing Support: `IndexApplicationService::search` needs no network service, but it reads the
+    index through the `IndexRepository` port, so tests drive it against a temporary directory or
+    in-memory port implementations. This keeps the behaviour of `IndexApplicationService::search`
+    explicit for every caller in the indexer module.
 
     Usage Context:
-    - called by the indexer presentation layer when a request needs search
+    - called by the bridge `Engine` when a request needs search
     - used in tests to exercise search without the full engine
 
     Visibility: `IndexApplicationService::search` is public API of the indexer application crate;
@@ -400,10 +402,9 @@ impl IndexApplicationService {
     Generics: None. No generic parameters.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
-    Decision Order: `IndexApplicationService::search` reads its inputs, applies the indexer rules in
-    a fixed order and returns the first decisive result, so the outcome depends only on the inputs.
-    This keeps the behaviour of `IndexApplicationService::search` explicit for every caller in the
-    indexer module.
+    Decision Order: `IndexApplicationService::search` reads the index through the `IndexRepository`
+    port, so its result depends on that external state as well as on its arguments. This keeps the
+    behaviour of `IndexApplicationService::search` explicit for every caller in the indexer module.
 
     Budget Enforcement: `IndexApplicationService::search` respects the byte budget passed down from
     the request and never renders more output than that budget allows. This keeps the behaviour of
@@ -460,23 +461,22 @@ impl IndexApplicationService {
     Parameters: None. `IndexApplicationService::stats` takes no arguments besides the `&self`
     receiver.
 
-    Workflow Orchestration: `IndexApplicationService::stats` reads its inputs, applies the indexer
-    rules in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `IndexApplicationService::stats` explicit for every caller
-    in the indexer module. The indexer module walks the workspace, parses supported source files
-    with tree-sitter and records their symbols and references in the local index.
+    Workflow Orchestration: `IndexApplicationService::stats` reads the index through the
+    `IndexRepository` port, so its result depends on that external state as well as on its
+    arguments. This keeps the behaviour of `IndexApplicationService::stats` explicit for every
+    caller in the indexer module. The indexer module walks the workspace, parses supported source
+    files with tree-sitter and records their symbols and references in the local index.
 
-    Domain Coordination: `IndexApplicationService::stats` reads its inputs, applies the indexer
-    rules in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `IndexApplicationService::stats` explicit for every caller
-    in the indexer module.
+    Domain Coordination: `IndexApplicationService::stats` reads the index through the
+    `IndexRepository` port, so its result depends on that external state as well as on its
+    arguments. This keeps the behaviour of `IndexApplicationService::stats` explicit for every
+    caller in the indexer module.
 
     Infrastructure Coordination:
-    - `IndexApplicationService::stats` performs no external operation; it works on values already in
-      memory
+    - `IndexApplicationService::stats` reads the index through the `IndexRepository` port
 
-    Transaction Management: `IndexApplicationService::stats` opens no transaction; it performs no
-    persistence of its own and works on values already loaded.
+    Transaction Management: `IndexApplicationService::stats` opens no transaction itself; any
+    persistence happens behind the port it calls, which owns its own transaction handling.
 
     Input Validation: None. `IndexApplicationService::stats` performs no validation of its own.
 
@@ -484,29 +484,29 @@ impl IndexApplicationService {
     `EngineError` when the operation is refused. The caller owns the returned value and may keep it
     after `IndexApplicationService::stats` ends. No partially built value is ever returned.
 
-    Side Effects: `IndexApplicationService::stats` performs no I/O, touches no global state and
-    leaves its arguments unchanged, so calling it twice with the same input gives the same result.
-    This keeps the behaviour of `IndexApplicationService::stats` explicit for every caller in the
-    indexer module.
+    Side Effects: `IndexApplicationService::stats` reads the index through the `IndexRepository`
+    port, so its result also depends on that external state. This keeps the behaviour of
+    `IndexApplicationService::stats` explicit for every caller in the indexer module.
 
     Error Handling: `IndexApplicationService::stats` reports every failure as `EngineError` inside
     the returned `Result` and never panics on bad input; callers match on the error code to decide
     how to recover. Fallible inner calls are propagated with the `?` operator so their original code
     is preserved.
 
-    Performance Characteristics: `IndexApplicationService::stats` runs in constant time apart from
-    the allocation of the value it returns.
+    Performance Characteristics: The cost of `IndexApplicationService::stats` is dominated by I/O:
+    it reads the index through the `IndexRepository` port.
 
     Thread Safety: `IndexApplicationService::stats` takes `&self` and does not mutate shared state
     through it, so concurrent calls on a shared reference are as safe as the receiver type allows.
 
-    Testing Support: `IndexApplicationService::stats` needs no live service to test; tests build its
-    inputs in memory and compare the result directly. This keeps the behaviour of
-    `IndexApplicationService::stats` explicit for every caller in the indexer module.
+    Testing Support: `IndexApplicationService::stats` needs no network service, but it reads the
+    index through the `IndexRepository` port, so tests drive it against a temporary directory or
+    in-memory port implementations. This keeps the behaviour of `IndexApplicationService::stats`
+    explicit for every caller in the indexer module.
 
     Usage Context:
-    - called by the indexer presentation layer when a request needs stats
-    - used in tests to exercise stats without the full engine
+    - called by the bridge `Engine` when a request needs stats
+    - not referenced directly by any test
 
     Visibility: `IndexApplicationService::stats` is public API of the indexer application crate;
     changing its signature is a breaking change for its callers within the workspace.
@@ -516,10 +516,9 @@ impl IndexApplicationService {
     Generics: None. No generic parameters.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
-    Decision Order: `IndexApplicationService::stats` reads its inputs, applies the indexer rules in
-    a fixed order and returns the first decisive result, so the outcome depends only on the inputs.
-    This keeps the behaviour of `IndexApplicationService::stats` explicit for every caller in the
-    indexer module.
+    Decision Order: `IndexApplicationService::stats` reads the index through the `IndexRepository`
+    port, so its result depends on that external state as well as on its arguments. This keeps the
+    behaviour of `IndexApplicationService::stats` explicit for every caller in the indexer module.
 
     Budget Enforcement: `IndexApplicationService::stats` respects the byte budget passed down from
     the request and never renders more output than that budget allows. This keeps the behaviour of
@@ -547,24 +546,22 @@ impl IndexApplicationService {
     Parameters: None. `IndexApplicationService::require_index` takes no arguments besides the
     `&self` receiver.
 
-    Workflow Orchestration: `IndexApplicationService::require_index` reads its inputs, applies the
-    indexer rules in a fixed order and returns the first decisive result, so the outcome depends
-    only on the inputs. This keeps the behaviour of `IndexApplicationService::require_index`
-    explicit for every caller in the indexer module. The indexer module walks the workspace, parses
-    supported source files with tree-sitter and records their symbols and references in the local
-    index.
+    Workflow Orchestration: `IndexApplicationService::require_index` reads the index through the
+    `IndexRepository` port, so its result depends on that external state as well as on its
+    arguments. This keeps the behaviour of `IndexApplicationService::require_index` explicit for
+    every caller in the indexer module. The indexer module walks the workspace, parses supported
+    source files with tree-sitter and records their symbols and references in the local index.
 
-    Domain Coordination: `IndexApplicationService::require_index` reads its inputs, applies the
-    indexer rules in a fixed order and returns the first decisive result, so the outcome depends
-    only on the inputs. This keeps the behaviour of `IndexApplicationService::require_index`
-    explicit for every caller in the indexer module.
+    Domain Coordination: `IndexApplicationService::require_index` reads the index through the
+    `IndexRepository` port, so its result depends on that external state as well as on its
+    arguments. This keeps the behaviour of `IndexApplicationService::require_index` explicit for
+    every caller in the indexer module.
 
     Infrastructure Coordination:
-    - `IndexApplicationService::require_index` performs no external operation; it works on values
-      already in memory
+    - `IndexApplicationService::require_index` reads the index through the `IndexRepository` port
 
-    Transaction Management: `IndexApplicationService::require_index` opens no transaction; it
-    performs no persistence of its own and works on values already loaded.
+    Transaction Management: `IndexApplicationService::require_index` opens no transaction itself;
+    any persistence happens behind the port it calls, which owns its own transaction handling.
 
     Input Validation: Check `stats.files == 0` and take the early branch when it holds.
 
@@ -572,30 +569,31 @@ impl IndexApplicationService {
     `EngineError` when the operation is refused. The caller owns the returned value and may keep it
     after `IndexApplicationService::require_index` ends. No partially built value is ever returned.
 
-    Side Effects: `IndexApplicationService::require_index` performs no I/O, touches no global state
-    and leaves its arguments unchanged, so calling it twice with the same input gives the same
-    result. This keeps the behaviour of `IndexApplicationService::require_index` explicit for every
-    caller in the indexer module.
+    Side Effects: `IndexApplicationService::require_index` reads the index through the
+    `IndexRepository` port, so its result also depends on that external state. This keeps the
+    behaviour of `IndexApplicationService::require_index` explicit for every caller in the indexer
+    module.
 
     Error Handling: `IndexApplicationService::require_index` reports every failure as `EngineError`
     inside the returned `Result` and never panics on bad input; callers match on the error code to
     decide how to recover. Fallible inner calls are propagated with the `?` operator so their
     original code is preserved.
 
-    Performance Characteristics: `IndexApplicationService::require_index` runs in constant time
-    apart from the allocation of the value it returns.
+    Performance Characteristics: The cost of `IndexApplicationService::require_index` is dominated
+    by I/O: it reads the index through the `IndexRepository` port.
 
     Thread Safety: `IndexApplicationService::require_index` takes `&self` and does not mutate shared
     state through it, so concurrent calls on a shared reference are as safe as the receiver type
     allows.
 
-    Testing Support: `IndexApplicationService::require_index` needs no live service to test; tests
-    build its inputs in memory and compare the result directly. This keeps the behaviour of
+    Testing Support: `IndexApplicationService::require_index` needs no network service, but it reads
+    the index through the `IndexRepository` port, so tests drive it against a temporary directory or
+    in-memory port implementations. This keeps the behaviour of
     `IndexApplicationService::require_index` explicit for every caller in the indexer module.
 
     Usage Context:
-    - called by the indexer presentation layer when a request needs require index
-    - used in tests to exercise require index without the full engine
+    - called by the bridge `Engine` when a request needs require index
+    - not referenced directly by any test
 
     Visibility: `IndexApplicationService::require_index` is public API of the indexer application
     crate; changing its signature is a breaking change for its callers within the workspace.
@@ -605,10 +603,10 @@ impl IndexApplicationService {
     Generics: None. No generic parameters.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
-    Decision Order: `IndexApplicationService::require_index` reads its inputs, applies the indexer
-    rules in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `IndexApplicationService::require_index` explicit for every
-    caller in the indexer module.
+    Decision Order: `IndexApplicationService::require_index` reads the index through the
+    `IndexRepository` port, so its result depends on that external state as well as on its
+    arguments. This keeps the behaviour of `IndexApplicationService::require_index` explicit for
+    every caller in the indexer module.
 
     Budget Enforcement: `IndexApplicationService::require_index` respects the byte budget passed
     down from the request and never renders more output than that budget allows. This keeps the

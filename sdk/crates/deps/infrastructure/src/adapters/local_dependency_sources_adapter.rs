@@ -7,7 +7,7 @@
 //! - SwiftPM: `.build/checkouts/<identity>/`
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use deps_domain::{DependencySources, LockedPackage, PackageSource};
 use shared_api_domain::identity::{ENV_CARGO_HOME, ENV_GRADLE_HOME, ENV_GRADLE_SOURCES};
@@ -50,8 +50,8 @@ inline literals, and depends only on the layers below its own.
 Integration Approach: `DependencyHomes` has the integration approach expected of the deps
 infrastructure layer and adds no special behaviour of its own.
 
-Performance Considerations: `DependencyHomes` runs in constant time apart from the allocation of the
-value it returns.
+Performance Considerations: Building or reading a `DependencyHomes` value costs no more than its
+fields; the cost of each method is stated on that method.
 
 Error Handling: `DependencyHomes` itself has no failure mode; the operations that use it return
 `Result` values with the engine error codes.
@@ -90,21 +90,20 @@ impl DependencyHomes {
     infrastructure layer, which implements domain ports against SQLite, the filesystem, tree-sitter
     and git.
 
-    Algorithm: `DependencyHomes::from_env` reads its inputs, applies the deps rules in a fixed order
-    and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `DependencyHomes::from_env` reads environment variables, so its result depends on
+    that external state as well as on its arguments.
 
     External Operations:
-    - `DependencyHomes::from_env` performs no external operation; it works on values already in
-      memory
+    - `DependencyHomes::from_env` reads environment variables
 
-    Data Serialization: `DependencyHomes::from_env` maps between the in-memory domain values and
-    their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `DependencyHomes::from_env` derives its result from its inputs and the
+    external state it reads; it does not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `DependencyHomes::from_env` performs no runtime validation; typed inputs carry every invariant
 
     Side Effects:
-    - `DependencyHomes::from_env` performs no I/O and changes no shared state
+    - `DependencyHomes::from_env` reads environment variables
 
     Technical Errors:
     - `DependencyHomes::from_env` raises no technical error of its own; it never returns `Result`
@@ -180,8 +179,8 @@ errors and no inline literals, and depends only on the layers below its own.
 Integration Approach: `LocalDependencySourcesAdapter` has the integration approach expected of the
 deps infrastructure layer and adds no special behaviour of its own.
 
-Performance Considerations: `LocalDependencySourcesAdapter` runs in constant time apart from the
-allocation of the value it returns.
+Performance Considerations: Building or reading a `LocalDependencySourcesAdapter` value costs no
+more than its fields; the cost of each method is stated on that method.
 
 Error Handling: `LocalDependencySourcesAdapter` itself has no failure mode; the operations that use
 it return `Result` values with the engine error codes.
@@ -226,18 +225,18 @@ impl LocalDependencySourcesAdapter {
     fixed order and returns the first decisive result, so the outcome depends only on the inputs.
 
     External Operations:
-    - `LocalDependencySourcesAdapter::new` performs no external operation; it works on values
-      already in memory
+    - `LocalDependencySourcesAdapter::new` reads and writes nothing outside memory; it works on its
+      arguments
 
-    Data Serialization: `LocalDependencySourcesAdapter::new` maps between the in-memory domain
-    values and their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `LocalDependencySourcesAdapter::new` derives its result from its inputs; it
+    does not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `LocalDependencySourcesAdapter::new` performs no runtime validation; typed inputs carry every
       invariant
 
     Side Effects:
-    - `LocalDependencySourcesAdapter::new` performs no I/O and changes no shared state
+    - `LocalDependencySourcesAdapter::new` reads and writes nothing outside memory
 
     Technical Errors:
     - `LocalDependencySourcesAdapter::new` raises no technical error of its own; it never returns
@@ -268,7 +267,8 @@ impl LocalDependencySourcesAdapter {
 
     Returns: `LocalDependencySourcesAdapter`, owned by the caller.
 
-    Generics: None. No generic parameters.
+    Generics: `root` is `impl Into<PathBuf>`, so each call is monomorphised for the concrete
+    argument type.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
     Created_on: 19th-Dec-2026
@@ -294,15 +294,17 @@ impl LocalDependencySourcesAdapter {
     infrastructure layer, which implements domain ports against SQLite, the filesystem, tree-sitter
     and git.
 
-    Algorithm: `LocalDependencySourcesAdapter::cargo` reads its inputs, applies the deps rules in a
-    fixed order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `LocalDependencySourcesAdapter::cargo` reads the Cargo registry cache and the
+    project's `vendor/` directory, so its result depends on that external state as well as on its
+    arguments.
 
     External Operations:
     - `LocalDependencySourcesAdapter::cargo` touches the filesystem under the workspace or cache
       root
 
-    Data Serialization: `LocalDependencySourcesAdapter::cargo` maps between the in-memory domain
-    values and their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `LocalDependencySourcesAdapter::cargo` derives its result from its inputs
+    and the external state it reads; it does not convert between a stored or wire form and domain
+    values.
 
     Validation Steps:
     - Check `let Some(home) = &self.homes.cargo_home` and take the early branch when it holds.
@@ -357,14 +359,15 @@ impl LocalDependencySourcesAdapter {
         let mut candidates = Vec::new();
         if let Some(home) = &self.homes.cargo_home {
             let registry = home.join("registry").join("src");
-            searched.push(registry.join("*").join(&dir_name));
+            searched.extend(safe_join(&registry.join("*"), &dir_name));
             for index in sorted_dirs(&registry) {
-                candidates.push(index.join(&dir_name));
+                candidates.extend(safe_join(&index, &dir_name));
             }
         }
-        candidates.push(self.root.join("vendor").join(&dir_name));
-        candidates.push(self.root.join("vendor").join(&pkg.name));
-        searched.push(self.root.join("vendor").join(&dir_name));
+        let vendor = self.root.join("vendor");
+        candidates.extend(safe_join(&vendor, &dir_name));
+        candidates.extend(safe_join(&vendor, &pkg.name));
+        searched.extend(safe_join(&vendor, &dir_name));
         let dir = candidates
             .into_iter()
             .find(|c| c.join("Cargo.toml").is_file())?;
@@ -374,8 +377,10 @@ impl LocalDependencySourcesAdapter {
         let lib_dir = fs::read_to_string(dir.join("Cargo.toml"))
             .ok()
             .and_then(|manifest| cargo_lib_path(&manifest))
-            .and_then(|path| dir.join(path).parent().map(Path::to_path_buf));
-        let files = [lib_dir, Some(dir.join("src")), Some(dir.clone())]
+            .and_then(|path| safe_join(&dir, &path))
+            .and_then(|path| path.parent().map(Path::to_path_buf))
+            .filter(|parent| parent.starts_with(&dir));
+        let files = [lib_dir, safe_join(&dir, "src"), Some(dir.clone())]
             .into_iter()
             .flatten()
             .map(|scan| collect(&scan, &is_rust))
@@ -391,15 +396,15 @@ impl LocalDependencySourcesAdapter {
     infrastructure layer, which implements domain ports against SQLite, the filesystem, tree-sitter
     and git.
 
-    Algorithm: `LocalDependencySourcesAdapter::npm` reads its inputs, applies the deps rules in a
-    fixed order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `LocalDependencySourcesAdapter::npm` reads the project's `node_modules/` directory,
+    so its result depends on that external state as well as on its arguments.
 
     External Operations:
-    - `LocalDependencySourcesAdapter::npm` performs no external operation; it works on values
-      already in memory
+    - `LocalDependencySourcesAdapter::npm` reads the project's `node_modules/` directory
 
-    Data Serialization: `LocalDependencySourcesAdapter::npm` maps between the in-memory domain
-    values and their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `LocalDependencySourcesAdapter::npm` derives its result from its inputs and
+    the external state it reads; it does not convert between a stored or wire form and domain
+    values.
 
     Validation Steps:
     - Check `dir.join("package.json").is_file()` and take the early branch when it holds.
@@ -407,7 +412,7 @@ impl LocalDependencySourcesAdapter {
     - Check `!sources.is_empty()` and take the early branch when it holds.
 
     Side Effects:
-    - `LocalDependencySourcesAdapter::npm` performs no I/O and changes no shared state
+    - `LocalDependencySourcesAdapter::npm` reads the project's `node_modules/` directory
 
     Technical Errors:
     - `LocalDependencySourcesAdapter::npm` raises no technical error of its own; it never returns
@@ -419,8 +424,8 @@ impl LocalDependencySourcesAdapter {
     well-typed values; after a successful call the result satisfies the invariants of its type and
     the inputs are unchanged.
 
-    Performance: `LocalDependencySourcesAdapter::npm` runs in constant time apart from the
-    allocation of the value it returns.
+    Performance: The cost of `LocalDependencySourcesAdapter::npm` is dominated by I/O: it reads the
+    project's `node_modules/` directory.
 
     Thread Safety: `LocalDependencySourcesAdapter::npm` takes `&self` and does not mutate shared
     state through it, so concurrent calls on a shared reference are as safe as the receiver type
@@ -455,7 +460,7 @@ impl LocalDependencySourcesAdapter {
             .location
             .clone()
             .unwrap_or_else(|| format!("node_modules/{}", pkg.name));
-        let dir = self.root.join(&location);
+        let dir = safe_join(&self.root, &location)?;
         searched.push(dir.clone());
         let is_typing = |p: &Path| {
             let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
@@ -473,11 +478,7 @@ impl LocalDependencySourcesAdapter {
         }
         // DefinitelyTyped fallback: @scope/name → @types/scope__name.
         let types_name = pkg.name.trim_start_matches('@').replace('/', "__");
-        let types = self
-            .root
-            .join("node_modules")
-            .join("@types")
-            .join(types_name);
+        let types = safe_join(&self.root.join("node_modules").join("@types"), &types_name)?;
         searched.push(types.clone());
         let typings = collect(&types, &is_typing);
         (!typings.is_empty()).then(|| source(&types, typings))
@@ -490,24 +491,22 @@ impl LocalDependencySourcesAdapter {
     infrastructure layer, which implements domain ports against SQLite, the filesystem, tree-sitter
     and git.
 
-    Algorithm: `LocalDependencySourcesAdapter::site_packages` reads its inputs, applies the deps
-    rules in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs.
+    Algorithm: `LocalDependencySourcesAdapter::site_packages` lists the virtual environment
+    directories, so its result depends on that external state as well as on its arguments.
 
     External Operations:
-    - `LocalDependencySourcesAdapter::site_packages` performs no external operation; it works on
-      values already in memory
+    - `LocalDependencySourcesAdapter::site_packages` lists the virtual environment directories
 
-    Data Serialization: `LocalDependencySourcesAdapter::site_packages` maps between the in-memory
-    domain values and their stored or wire form field by field, without losing information on a
-    round trip.
+    Data Serialization: `LocalDependencySourcesAdapter::site_packages` derives its result from its
+    inputs and the external state it reads; it does not convert between a stored or wire form and
+    domain values.
 
     Validation Steps:
     - `LocalDependencySourcesAdapter::site_packages` performs no runtime validation; typed inputs
       carry every invariant
 
     Side Effects:
-    - `LocalDependencySourcesAdapter::site_packages` performs no I/O and changes no shared state
+    - `LocalDependencySourcesAdapter::site_packages` lists the virtual environment directories
 
     Technical Errors:
     - `LocalDependencySourcesAdapter::site_packages` raises no technical error of its own; it never
@@ -573,14 +572,15 @@ impl LocalDependencySourcesAdapter {
     infrastructure layer, which implements domain ports against SQLite, the filesystem, tree-sitter
     and git.
 
-    Algorithm: `LocalDependencySourcesAdapter::pypi` reads its inputs, applies the deps rules in a
-    fixed order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `LocalDependencySourcesAdapter::pypi` reads `site-packages` directories and their
+    `dist-info` files, so its result depends on that external state as well as on its arguments.
 
     External Operations:
     - `LocalDependencySourcesAdapter::pypi` touches the filesystem under the workspace or cache root
 
-    Data Serialization: `LocalDependencySourcesAdapter::pypi` maps between the in-memory domain
-    values and their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `LocalDependencySourcesAdapter::pypi` derives its result from its inputs and
+    the external state it reads; it does not convert between a stored or wire form and domain
+    values.
 
     Validation Steps:
     - Check `site_packages.is_empty()` and take the early branch when it holds.
@@ -641,7 +641,10 @@ impl LocalDependencySourcesAdapter {
             searched.push(self.root.join(".venv/lib/python*/site-packages"));
         }
         for site in site_packages {
-            searched.push(site.join(format!("{}-{}.dist-info", pkg.name, pkg.version)));
+            searched.extend(safe_join(
+                &site,
+                &format!("{}-{}.dist-info", pkg.name, pkg.version),
+            ));
             let Some(dist_info) = sorted_dirs(&site).into_iter().find(|d| {
                 d.file_name()
                     .and_then(|n| n.to_str())
@@ -683,7 +686,11 @@ impl LocalDependencySourcesAdapter {
             let mut files = Vec::new();
             for module in &modules {
                 for candidate in [module.clone(), format!("{module}-stubs")] {
-                    let dir = site.join(&candidate);
+                    // `top_level.txt` and `RECORD` are package-supplied text: a module name
+                    // that is absolute or climbs out with `..` never leaves `site`.
+                    let Some(dir) = safe_join(&site, &candidate) else {
+                        continue;
+                    };
                     if dir.is_dir() {
                         let stubs = collect(&dir, &|p| ext(p, &["pyi"]));
                         files.extend(if stubs.is_empty() {
@@ -693,7 +700,9 @@ impl LocalDependencySourcesAdapter {
                         });
                     }
                     for single in [format!("{candidate}.pyi"), format!("{candidate}.py")] {
-                        let file = site.join(single);
+                        let Some(file) = safe_join(&site, &single) else {
+                            continue;
+                        };
                         if file.is_file() {
                             files.push(file.to_string_lossy().into_owned());
                             break;
@@ -716,15 +725,15 @@ impl LocalDependencySourcesAdapter {
     infrastructure layer, which implements domain ports against SQLite, the filesystem, tree-sitter
     and git.
 
-    Algorithm: `LocalDependencySourcesAdapter::gradle` reads its inputs, applies the deps rules in a
-    fixed order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `LocalDependencySourcesAdapter::gradle` reads the Gradle sources directory and cache,
+    so its result depends on that external state as well as on its arguments.
 
     External Operations:
-    - `LocalDependencySourcesAdapter::gradle` performs no external operation; it works on values
-      already in memory
+    - `LocalDependencySourcesAdapter::gradle` reads the Gradle sources directory and cache
 
-    Data Serialization: `LocalDependencySourcesAdapter::gradle` maps between the in-memory domain
-    values and their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `LocalDependencySourcesAdapter::gradle` derives its result from its inputs
+    and the external state it reads; it does not convert between a stored or wire form and domain
+    values.
 
     Validation Steps:
     - Check `let Some(dir) = &self.homes.gradle_sources` and take the early branch when it holds.
@@ -732,7 +741,7 @@ impl LocalDependencySourcesAdapter {
     - Check `!files.is_empty()` and take the early branch when it holds.
 
     Side Effects:
-    - `LocalDependencySourcesAdapter::gradle` performs no I/O and changes no shared state
+    - `LocalDependencySourcesAdapter::gradle` reads the Gradle sources directory and cache
 
     Technical Errors:
     - `LocalDependencySourcesAdapter::gradle` raises no technical error of its own; it never returns
@@ -780,16 +789,22 @@ impl LocalDependencySourcesAdapter {
         let (group, artifact) = pkg.name.split_once(':')?;
         let mut candidates = Vec::new();
         if let Some(dir) = &self.homes.gradle_sources {
-            candidates.push(dir.join(group).join(artifact).join(&pkg.version));
-            candidates.push(dir.join(format!("{artifact}-{}", pkg.version)));
-            candidates.push(dir.join(format!("{artifact}-{}-sources", pkg.version)));
+            candidates.extend(safe_join(
+                dir,
+                &format!("{group}/{artifact}/{}", pkg.version),
+            ));
+            candidates.extend(safe_join(dir, &format!("{artifact}-{}", pkg.version)));
+            candidates.extend(safe_join(
+                dir,
+                &format!("{artifact}-{}-sources", pkg.version),
+            ));
         }
-        if let Some(home) = &self.homes.gradle_home {
-            let cache = home
-                .join("caches/modules-2/files-2.1")
-                .join(group)
-                .join(artifact)
-                .join(&pkg.version);
+        if let Some(home) = &self.homes.gradle_home
+            && let Some(cache) = safe_join(
+                &home.join("caches/modules-2/files-2.1"),
+                &format!("{group}/{artifact}/{}", pkg.version),
+            )
+        {
             candidates.extend(sorted_dirs(&cache));
             candidates.push(cache);
         }
@@ -811,21 +826,21 @@ impl LocalDependencySourcesAdapter {
     infrastructure layer, which implements domain ports against SQLite, the filesystem, tree-sitter
     and git.
 
-    Algorithm: `LocalDependencySourcesAdapter::swift` reads its inputs, applies the deps rules in a
-    fixed order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `LocalDependencySourcesAdapter::swift` reads the project's `.build/checkouts/`
+    directory, so its result depends on that external state as well as on its arguments.
 
     External Operations:
-    - `LocalDependencySourcesAdapter::swift` performs no external operation; it works on values
-      already in memory
+    - `LocalDependencySourcesAdapter::swift` reads the project's `.build/checkouts/` directory
 
-    Data Serialization: `LocalDependencySourcesAdapter::swift` maps between the in-memory domain
-    values and their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `LocalDependencySourcesAdapter::swift` derives its result from its inputs
+    and the external state it reads; it does not convert between a stored or wire form and domain
+    values.
 
     Validation Steps:
     - Check `sources.is_dir()` and take the early branch when it holds.
 
     Side Effects:
-    - `LocalDependencySourcesAdapter::swift` performs no I/O and changes no shared state
+    - `LocalDependencySourcesAdapter::swift` reads the project's `.build/checkouts/` directory
 
     Technical Errors:
     - `LocalDependencySourcesAdapter::swift` raises no technical error of its own; it never returns
@@ -838,8 +853,8 @@ impl LocalDependencySourcesAdapter {
     well-typed values; after a successful call the result satisfies the invariants of its type and
     the inputs are unchanged.
 
-    Performance: `LocalDependencySourcesAdapter::swift` runs in constant time apart from the
-    allocation of the value it returns.
+    Performance: The cost of `LocalDependencySourcesAdapter::swift` is dominated by I/O: it reads
+    the project's `.build/checkouts/` directory.
 
     Thread Safety: `LocalDependencySourcesAdapter::swift` takes `&self` and does not mutate shared
     state through it, so concurrent calls on a shared reference are as safe as the receiver type
@@ -871,11 +886,11 @@ impl LocalDependencySourcesAdapter {
     */
     fn swift(&self, pkg: &LockedPackage, searched: &mut Vec<PathBuf>) -> Option<PackageSource> {
         let checkouts = self.root.join(".build").join("checkouts");
-        let candidates = [
-            checkouts.join(&pkg.name),
-            checkouts.join(pkg.name.to_lowercase()),
-        ];
-        searched.push(candidates[0].clone());
+        let candidates: Vec<PathBuf> = [pkg.name.clone(), pkg.name.to_lowercase()]
+            .iter()
+            .filter_map(|name| safe_join(&checkouts, name))
+            .collect();
+        searched.extend(candidates.first().cloned());
         let dir = candidates.into_iter().find(|d| d.is_dir()).or_else(|| {
             sorted_dirs(&checkouts).into_iter().find(|d| {
                 d.file_name()
@@ -883,11 +898,9 @@ impl LocalDependencySourcesAdapter {
                     .is_some_and(|n| n.eq_ignore_ascii_case(&pkg.name))
             })
         })?;
-        let sources = dir.join("Sources");
-        let scan = if sources.is_dir() {
-            sources
-        } else {
-            dir.clone()
+        let scan = match safe_join(&dir, "Sources") {
+            Some(sources) if sources.is_dir() => sources,
+            _ => dir.clone(),
         };
         let files = collect(&scan, &|p| ext(p, &["swift"]));
         (!files.is_empty()).then(|| source(&dir, files))
@@ -902,22 +915,24 @@ impl DependencySources for LocalDependencySourcesAdapter {
     infrastructure layer, which implements domain ports against SQLite, the filesystem, tree-sitter
     and git.
 
-    Algorithm: `LocalDependencySourcesAdapter::locate` reads its inputs, applies the deps rules in a
-    fixed order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `LocalDependencySourcesAdapter::locate` reads the local package caches of the
+    package's ecosystem, so its result depends on that external state as well as on its arguments.
 
     External Operations:
-    - `LocalDependencySourcesAdapter::locate` performs no external operation; it works on values
-      already in memory
+    - `LocalDependencySourcesAdapter::locate` reads the local package caches of the package's
+      ecosystem
 
-    Data Serialization: `LocalDependencySourcesAdapter::locate` maps between the in-memory domain
-    values and their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `LocalDependencySourcesAdapter::locate` derives its result from its inputs
+    and the external state it reads; it does not convert between a stored or wire form and domain
+    values.
 
     Validation Steps:
     - `LocalDependencySourcesAdapter::locate` performs no runtime validation; typed inputs carry
       every invariant
 
     Side Effects:
-    - `LocalDependencySourcesAdapter::locate` performs no I/O and changes no shared state
+    - `LocalDependencySourcesAdapter::locate` reads the local package caches of the package's
+      ecosystem
 
     Technical Errors:
     - `EngineError` with code `DependencySourceMissing`, returned when the dependency source missing
@@ -1007,9 +1022,9 @@ the filesystem, tree-sitter and git.
 Parameters:
 - `manifest` - the manifest of type `&str`, borrowed for the duration of the call
 
-Transformation Logic: `cargo_lib_path` maps between the in-memory domain values and their stored or
-wire form field by field, without losing information on a round trip. This keeps the behaviour of
-`cargo_lib_path` explicit for every caller in the deps module.
+Transformation Logic: `cargo_lib_path` derives its result from its inputs; it does not convert
+between a stored or wire form and domain values. This keeps the behaviour of `cargo_lib_path`
+explicit for every caller in the deps module.
 
 Return Value: `Option<String>`, which is `None` when there is nothing to return. The caller owns the
 returned value and may keep it after `cargo_lib_path` ends.
@@ -1018,14 +1033,15 @@ Error Handling: `cargo_lib_path` has no failure path that returns an error; inpu
 handled fall back to a well-defined default value. This keeps the behaviour of `cargo_lib_path`
 explicit for every caller in the deps module.
 
-Side Effects: None. `cargo_lib_path` is pure.
+Side Effects: None beyond building its return value; `cargo_lib_path` reads and writes nothing
+outside memory.
 
 Thread Safety: `cargo_lib_path` is a free function that keeps no global or static mutable state, so
 it is safe to call from several threads at once with independent arguments.
 
 Usage Context:
-- called by the deps application services when a request needs cargo lib path
-- used in tests to exercise cargo lib path without the full engine
+- called by the adapter code in this file when it needs cargo lib path
+- not referenced directly by any test
 
 Panics: None. `cargo_lib_path` does not panic.
 
@@ -1060,6 +1076,77 @@ fn cargo_lib_path(manifest: &str) -> Option<String> {
 }
 
 /*
+Purpose: Joins a package-supplied relative path onto a trusted base directory, refusing any path
+that could leave the base. Lockfile names, versions and locations, a manifest's `[lib] path` and the
+`top_level.txt` and `RECORD` lines of a wheel are all untrusted text, so every join of such text
+goes through this function.
+
+Parameters:
+- `base` - the trusted directory the result must stay inside
+- `rel` - the untrusted relative path to join onto `base`
+
+Transformation Logic: `rel` is refused when it is empty, holds a NUL byte, is absolute, or has any
+`..`, root or drive-prefix component. When `base` exists, the joined path (or, if it does not exist
+yet, its nearest existing ancestor) is canonicalized and must start with the canonicalized `base`,
+so a symlink inside the package cannot point the result outside it.
+
+Return Value: `Some(base.join(rel))` when the join is safe; `None` when `rel` is malformed, climbs
+out of `base`, or resolves outside `base` through a symlink.
+
+Error Handling: Every refusal, and every canonicalization failure, is reported as `None`; the caller
+treats the candidate as absent, so a hostile package simply has no source.
+
+Side Effects: Reads filesystem metadata to canonicalize `base` and the joined path; writes nothing.
+
+Thread Safety: A free function without shared state, safe to call from several threads at once.
+
+Usage Context:
+- every lookup of a package directory or file in this adapter, for all five ecosystems
+
+Panics: None. `safe_join` does not panic.
+
+Generics: None. No generic parameters.
+Lifetimes: None. No explicit lifetimes; elision covers every borrow.
+
+Created_on: 19th-Dec-2026
+Created_by: Rusty
+Updated_on: N/A
+Updated_by: N/A
+Reviewed_by: Tyler (Senior Domain Architect)
+Review_date: 19th-Dec-2026
+Domain_expert: Sonny (Domain Expert)
+Related_tickets: N/A
+*/
+fn safe_join(base: &Path, rel: &str) -> Option<PathBuf> {
+    if rel.is_empty() || rel.contains('\0') {
+        return None;
+    }
+    let rel_path = Path::new(rel);
+    let mut has_normal = false;
+    if rel_path.is_absolute() {
+        return None;
+    }
+    for component in rel_path.components() {
+        match component {
+            Component::Normal(_) => has_normal = true,
+            Component::CurDir => {}
+            _ => return None,
+        }
+    }
+    if !has_normal {
+        return None;
+    }
+    let joined = base.join(rel_path);
+    let Ok(canonical_base) = base.canonicalize() else {
+        // Nothing exists under a missing base, so no symlink can redirect the join.
+        return Some(joined);
+    };
+    let existing = joined.ancestors().find(|p| p.symlink_metadata().is_ok())?;
+    let canonical = existing.canonicalize().ok()?;
+    canonical.starts_with(&canonical_base).then_some(joined)
+}
+
+/*
 Purpose: The function `normalize` computes the normalize result from its arguments. It belongs to
 the deps module, which resolves lockfile-exact dependency versions and serves their documentation
 from local package caches without network access. It sits in the infrastructure layer, which
@@ -1068,9 +1155,9 @@ implements domain ports against SQLite, the filesystem, tree-sitter and git.
 Parameters:
 - `name` - the name of type `&str`, borrowed for the duration of the call
 
-Transformation Logic: `normalize` maps between the in-memory domain values and their stored or wire
-form field by field, without losing information on a round trip. This keeps the behaviour of
-`normalize` explicit for every caller in the deps module.
+Transformation Logic: `normalize` derives its result from its inputs; it does not convert between a
+stored or wire form and domain values. This keeps the behaviour of `normalize` explicit for every
+caller in the deps module.
 
 Return Value: `String`, owned by the caller. The caller owns the returned value and may keep it
 after `normalize` ends. No partially built value is ever returned.
@@ -1079,14 +1166,15 @@ Error Handling: `normalize` has no failure path that returns an error; inputs th
 fall back to a well-defined default value. This keeps the behaviour of `normalize` explicit for
 every caller in the deps module.
 
-Side Effects: None. `normalize` is pure.
+Side Effects: None beyond building its return value; `normalize` reads and writes nothing outside
+memory.
 
 Thread Safety: `normalize` is a free function that keeps no global or static mutable state, so it is
 safe to call from several threads at once with independent arguments.
 
 Usage Context:
-- called by the deps application services when a request needs normalize
-- used in tests to exercise normalize without the full engine
+- called by the adapter code in this file when it needs normalize
+- not referenced directly by any test
 
 Panics: None. `normalize` does not panic.
 
@@ -1116,9 +1204,9 @@ Parameters:
 - `path` - the path of type `&Path`, borrowed for the duration of the call
 - `exts` - the exts of type `&[&str]`, borrowed for the duration of the call
 
-Transformation Logic: `ext` maps between the in-memory domain values and their stored or wire form
-field by field, without losing information on a round trip. This keeps the behaviour of `ext`
-explicit for every caller in the deps module.
+Transformation Logic: `ext` derives its result from its inputs; it does not convert between a stored
+or wire form and domain values. This keeps the behaviour of `ext` explicit for every caller in the
+deps module.
 
 Return Value: `bool`, true when the condition holds and false otherwise. The caller owns the
 returned value and may keep it after `ext` ends.
@@ -1127,14 +1215,14 @@ Error Handling: `ext` has no failure path that returns an error; inputs that can
 back to a well-defined default value. This keeps the behaviour of `ext` explicit for every caller in
 the deps module.
 
-Side Effects: None. `ext` is pure.
+Side Effects: None beyond building its return value; `ext` reads and writes nothing outside memory.
 
 Thread Safety: `ext` is a free function that keeps no global or static mutable state, so it is safe
 to call from several threads at once with independent arguments.
 
 Usage Context:
-- called by the deps application services when a request needs ext
-- used in tests to exercise ext without the full engine
+- called by the adapter code in this file when it needs ext
+- not referenced directly by any test
 
 Panics: None. `ext` does not panic.
 
@@ -1166,9 +1254,9 @@ Parameters:
 - `root` - the root of type `&Path`, borrowed for the duration of the call
 - `files` - the files of type `Vec<String>`, taken by value
 
-Transformation Logic: `source` maps between the in-memory domain values and their stored or wire
-form field by field, without losing information on a round trip. This keeps the behaviour of
-`source` explicit for every caller in the deps module.
+Transformation Logic: `source` derives its result from its inputs; it does not convert between a
+stored or wire form and domain values. This keeps the behaviour of `source` explicit for every
+caller in the deps module.
 
 Return Value: `PackageSource`, owned by the caller. The caller owns the returned value and may keep
 it after `source` ends. No partially built value is ever returned.
@@ -1177,14 +1265,15 @@ Error Handling: `source` has no failure path that returns an error; inputs that 
 fall back to a well-defined default value. This keeps the behaviour of `source` explicit for every
 caller in the deps module.
 
-Side Effects: None. `source` is pure.
+Side Effects: None beyond building its return value; `source` reads and writes nothing outside
+memory.
 
 Thread Safety: `source` is a free function that keeps no global or static mutable state, so it is
 safe to call from several threads at once with independent arguments.
 
 Usage Context:
-- called by the deps application services when a request needs source
-- used in tests to exercise source without the full engine
+- called by the adapter code in this file when it needs source
+- not referenced directly by any test
 
 Panics: None. `source` does not panic.
 
@@ -1216,9 +1305,9 @@ implements domain ports against SQLite, the filesystem, tree-sitter and git.
 Parameters:
 - `dir` - the dir of type `&Path`, borrowed for the duration of the call
 
-Transformation Logic: `sorted_dirs` maps between the in-memory domain values and their stored or
-wire form field by field, without losing information on a round trip. This keeps the behaviour of
-`sorted_dirs` explicit for every caller in the deps module.
+Transformation Logic: `sorted_dirs` derives its result from its inputs and the external state it
+reads; it does not convert between a stored or wire form and domain values. This keeps the behaviour
+of `sorted_dirs` explicit for every caller in the deps module.
 
 Return Value: `Vec<PathBuf>`, owned by the caller. The caller owns the returned value and may keep
 it after `sorted_dirs` ends. No partially built value is ever returned.
@@ -1233,8 +1322,8 @@ Thread Safety: `sorted_dirs` is a free function that keeps no global or static m
 is safe to call from several threads at once with independent arguments.
 
 Usage Context:
-- called by the deps application services when a request needs sorted dirs
-- used in tests to exercise sorted dirs without the full engine
+- called by the adapter code in this file when it needs sorted dirs
+- not referenced directly by any test
 
 Panics: None. `sorted_dirs` does not panic.
 
@@ -1271,10 +1360,11 @@ implements domain ports against SQLite, the filesystem, tree-sitter and git.
 
 Parameters:
 - `dir` - the dir of type `&Path`, borrowed for the duration of the call
-- `keep` - the keep of type `&dyn Fn(&Path) -> bool`, borrowed for the duration of the call
+- `keep` - the file filter: a borrowed closure that is given each file path and returns `true` to
+  keep it
 
-Transformation Logic: `collect` maps between the in-memory domain values and their stored or wire
-form field by field, without losing information on a round trip. This keeps the behaviour of
+Transformation Logic: `collect` derives its result from its inputs and the external state it reads;
+it does not convert between a stored or wire form and domain values. This keeps the behaviour of
 `collect` explicit for every caller in the deps module.
 
 Return Value: `Vec<String>`, owned by the caller. The caller owns the returned value and may keep it
@@ -1290,7 +1380,7 @@ Thread Safety: `collect` is a free function that keeps no global or static mutab
 safe to call from several threads at once with independent arguments.
 
 Usage Context:
-- called by the deps application services when a request needs collect
+- called by the adapter code in this file when it needs collect
 - used in tests to exercise collect without the full engine
 
 Panics: None. `collect` does not panic.

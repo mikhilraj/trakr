@@ -24,8 +24,8 @@ wire form field by field, without losing information on a round trip.
 Validation Rules: None. `ImpactSymbol` performs no validation of its own.
 
 Usage Context:
-- called by the graph presentation layer when a request needs impact symbol
-- used in tests to exercise impact symbol without the full engine
+- called by the bridge `Engine` when a request needs impact symbol
+- not referenced directly by any test
 
 API Stability: `ImpactSymbol` is public API of the graph application crate; changing its signature
 is a breaking change for its callers within the workspace.
@@ -79,8 +79,8 @@ wire form field by field, without losing information on a round trip.
 Validation Rules: None. `AffectedTest` performs no validation of its own.
 
 Usage Context:
-- called by the graph presentation layer when a request needs affected test
-- used in tests to exercise affected test without the full engine
+- called by the bridge `Engine` when a request needs affected test
+- not referenced directly by any test
 
 API Stability: `AffectedTest` is public API of the graph application crate; changing its signature
 is a breaking change for its callers within the workspace.
@@ -136,8 +136,8 @@ wire form field by field, without losing information on a round trip.
 Validation Rules: None. `ImpactReport` performs no validation of its own.
 
 Usage Context:
-- called by the graph presentation layer when a request needs impact report
-- used in tests to exercise impact report without the full engine
+- called by the bridge `Engine` when a request needs impact report
+- not referenced directly by any test
 
 API Stability: `ImpactReport` is public API of the graph application crate; changing its signature
 is a breaking change for its callers within the workspace.
@@ -193,8 +193,8 @@ Thread Safety: `symbols_json` is a free function that keeps no global or static 
 is safe to call from several threads at once with independent arguments.
 
 Usage Context:
-- called by the graph presentation layer when a request needs symbols json
-- used in tests to exercise symbols json without the full engine
+- called by the bridge `Engine` when a request needs symbols json
+- not referenced directly by any test
 
 Panics: None. `symbols_json` does not panic.
 
@@ -249,8 +249,8 @@ impl ImpactReport {
     in memory and compare the result directly.
 
     Usage Context:
-    - called by the graph presentation layer when a request needs to json
-    - used in tests to exercise to json without the full engine
+    - called by the bridge `Engine` when a request needs to json
+    - not referenced directly by any test
 
     Visibility: `ImpactReport::to_json` is public API of the graph application crate; changing its
     signature is a breaking change for its callers within the workspace.

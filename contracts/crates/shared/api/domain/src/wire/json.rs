@@ -885,22 +885,19 @@ impl<T: Into<Json>> From<Vec<T>> for Json {
 }
 
 /*
-Purpose: The `tests` module holds `round_trips_nested_documents_in_order`,
-`decodes_surrogate_pairs_and_escapes_controls`, `rejects_malformed_input`,
-`rejects_hostile_nesting`, `insert_replaces_and_appends`. It belongs to the shared-contracts module,
-which holds the shared wire contracts every crate agrees on - identity, limits, the MCP tool
-catalog, JSON encoding and the engine error codes.
+Purpose: The `tests` module holds the unit tests of `json.rs`:
+`round_trips_nested_documents_in_order`, `decodes_surrogate_pairs_and_escapes_controls`,
+`rejects_malformed_input`, `rejects_hostile_nesting`, `insert_replaces_and_appends`. It is compiled
+only under `cfg(test)`, so it is not part of the built library, and it reaches the private items of
+the file through `use super::*`. Following the [test_code] rule, the test functions inside it carry
+no item comments; their names say what they check. The tests build every value they need in memory,
+call the items under test directly and compare the results with assertions, so a failure points at
+the exact item and input that broke.
 */
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /*
-    Purpose: Test `round_trips_nested_documents_in_order` checks that round trips nested documents
-    in order. It belongs to the shared-contracts module, which holds the shared wire contracts every
-    crate agrees on - identity, limits, the MCP tool catalog, JSON encoding and the engine error
-    codes.
-    */
     #[test]
     fn round_trips_nested_documents_in_order() {
         let text = r#"{"b":1,"a":[true,false,null,-2.5e3,"x\ny"],"c":{"d":"é\u00e9"}}"#;
@@ -911,12 +908,6 @@ mod tests {
         assert!(rendered.starts_with("{\"b\":1,\"a\""));
     }
 
-    /*
-    Purpose: Test `decodes_surrogate_pairs_and_escapes_controls` checks that decodes surrogate pairs
-    and escapes controls. It belongs to the shared-contracts module, which holds the shared wire
-    contracts every crate agrees on - identity, limits, the MCP tool catalog, JSON encoding and the
-    engine error codes.
-    */
     #[test]
     fn decodes_surrogate_pairs_and_escapes_controls() {
         let value = Json::parse(r#""\ud83d\ude00\t""#).unwrap();
@@ -924,11 +915,6 @@ mod tests {
         assert_eq!(Json::from("a\u{1}b").to_string(), r#""a\u0001b""#);
     }
 
-    /*
-    Purpose: Test `rejects_malformed_input` checks that rejects malformed input. It belongs to the
-    shared-contracts module, which holds the shared wire contracts every crate agrees on - identity,
-    limits, the MCP tool catalog, JSON encoding and the engine error codes.
-    */
     #[test]
     fn rejects_malformed_input() {
         for bad in [
@@ -948,22 +934,12 @@ mod tests {
         }
     }
 
-    /*
-    Purpose: Test `rejects_hostile_nesting` checks that rejects hostile nesting. It belongs to the
-    shared-contracts module, which holds the shared wire contracts every crate agrees on - identity,
-    limits, the MCP tool catalog, JSON encoding and the engine error codes.
-    */
     #[test]
     fn rejects_hostile_nesting() {
         let deep = "[".repeat(JSON_MAX_DEPTH + 2) + &"]".repeat(JSON_MAX_DEPTH + 2);
         assert!(Json::parse(&deep).is_err());
     }
 
-    /*
-    Purpose: Test `insert_replaces_and_appends` checks that insert replaces and appends. It belongs
-    to the shared-contracts module, which holds the shared wire contracts every crate agrees on -
-    identity, limits, the MCP tool catalog, JSON encoding and the engine error codes.
-    */
     #[test]
     fn insert_replaces_and_appends() {
         let mut value = Json::obj([("a", Json::from(1u64))]);

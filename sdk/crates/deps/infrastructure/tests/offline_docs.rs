@@ -4,6 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use deps_application::DepsDocsApplicationService;
+use deps_domain::{DependencySources, LockedPackage};
 use deps_infrastructure::{
     DependencyHomes, FsProjectFilesAdapter, LocalDependencySourcesAdapter,
     TreeSitterApiExtractorAdapter,
@@ -13,49 +14,6 @@ use shared_api_domain::{ByteBudget, Ecosystem, ErrorCode};
 /// Parallel tests may read the same clock tick; the counter keeps their directories apart.
 static NEXT_DIR: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-/*
-Purpose: Test `temp_dir` checks that temp dir. It belongs to the deps module, which resolves
-lockfile-exact dependency versions and serves their documentation from local package caches without
-network access. It sits in the integration test suite, which drives the public crate API end to end.
-
-Parameters:
-- `tag` - the tag of type `&str`, borrowed for the duration of the call
-
-Transformation Logic: `temp_dir` maps between the in-memory domain values and their stored or wire
-form field by field, without losing information on a round trip. This keeps the behaviour of
-`temp_dir` explicit for every caller in the deps module.
-
-Return Value: `PathBuf`, owned by the caller. The caller owns the returned value and may keep it
-after `temp_dir` ends. No partially built value is ever returned.
-
-Error Handling: `temp_dir` has no failure path that returns an error; inputs that cannot be handled
-fall back to a well-defined default value. This keeps the behaviour of `temp_dir` explicit for every
-caller in the deps module.
-
-Side Effects: `temp_dir` touches the filesystem under the workspace or cache root.
-
-Thread Safety: `temp_dir` is a free function that keeps no global or static mutable state, so it is
-safe to call from several threads at once with independent arguments.
-
-Usage Context:
-- called by the deps application services when a request needs temp dir
-- used in tests to exercise temp dir without the full engine
-
-Panics: `temp_dir` calls `unwrap` only on values whose presence an earlier step already guarantees,
-so the panic marks a broken internal invariant rather than bad input.
-
-Generics: None. No generic parameters.
-Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-Created_on: 19th-Dec-2026
-Created_by: Rusty
-Updated_on: N/A
-Updated_by: N/A
-Reviewed_by: Tyler (Senior Domain Architect)
-Review_date: 19th-Dec-2026
-Domain_expert: Sonny (Domain Expert)
-Related_tickets: N/A
-*/
 fn temp_dir(tag: &str) -> PathBuf {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -70,130 +28,18 @@ fn temp_dir(tag: &str) -> PathBuf {
     dir
 }
 
-/*
-Purpose: Test `write` checks that write. It belongs to the deps module, which resolves
-lockfile-exact dependency versions and serves their documentation from local package caches without
-network access. It sits in the integration test suite, which drives the public crate API end to end.
-
-Parameters:
-- `root` - the root of type `&Path`, borrowed for the duration of the call
-- `rel` - the rel of type `&str`, borrowed for the duration of the call
-- `text` - the text of type `&str`, borrowed for the duration of the call
-
-Transformation Logic: `write` maps between the in-memory domain values and their stored or wire form
-field by field, without losing information on a round trip. This keeps the behaviour of `write`
-explicit for every caller in the deps module.
-
-Return Value: None. `write` returns unit and reports its outcome through its side effects.
-
-Error Handling: `write` has no failure path that returns an error; inputs that cannot be handled
-fall back to a well-defined default value. This keeps the behaviour of `write` explicit for every
-caller in the deps module.
-
-Side Effects: `write` touches the filesystem under the workspace or cache root.
-
-Thread Safety: `write` is a free function that keeps no global or static mutable state, so it is
-safe to call from several threads at once with independent arguments.
-
-Usage Context:
-- called by the deps application services when a request needs write
-- used in tests to exercise write without the full engine
-
-Panics: `write` calls `unwrap` only on values whose presence an earlier step already guarantees, so
-the panic marks a broken internal invariant rather than bad input.
-
-Generics: None. No generic parameters.
-Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-Created_on: 19th-Dec-2026
-Created_by: Rusty
-Updated_on: N/A
-Updated_by: N/A
-Reviewed_by: Tyler (Senior Domain Architect)
-Review_date: 19th-Dec-2026
-Domain_expert: Sonny (Domain Expert)
-Related_tickets: N/A
-*/
 fn write(root: &Path, rel: &str, text: &str) {
     let path = root.join(rel);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, text).unwrap();
 }
 
-/*
-Purpose: `Fixture` is the fixture type of the deps tests layer. It belongs to the deps module, which
-resolves lockfile-exact dependency versions and serves their documentation from local package caches
-without network access. It sits in the integration test suite, which drives the public crate API end
-to end. This keeps the behaviour of `Fixture` explicit for every caller in the deps module. The deps
-module resolves lockfile-exact dependency versions and serves their documentation from local package
-caches without network access. The surrounding crate sits in the integration test suite, which
-drives the public crate API end to end.
-
-State: `Fixture` is built once with all its fields and then used read-only until it is dropped; it
-holds no state machine of its own.
-
-Messages Handled:
-- `root` - the root, stored as `PathBuf`
-- `homes` - the homes, stored as `DependencyHomes`
-- `scratch` - the scratch, stored as `PathBuf`
-
-Created_on: 19th-Dec-2026
-Created_by: Rusty
-Updated_on: N/A
-Updated_by: N/A
-Reviewed_by: Tyler (Senior Domain Architect)
-Review_date: 19th-Dec-2026
-Domain_expert: Sonny (Domain Expert)
-Related_tickets: N/A
-*/
 struct Fixture {
     root: PathBuf,
     homes: DependencyHomes,
     scratch: PathBuf,
 }
 
-/*
-Purpose: Test `fixture` checks that fixture. It belongs to the deps module, which resolves
-lockfile-exact dependency versions and serves their documentation from local package caches without
-network access. It sits in the integration test suite, which drives the public crate API end to end.
-
-Parameters: None. `fixture` takes no arguments.
-
-Transformation Logic: `fixture` maps between the in-memory domain values and their stored or wire
-form field by field, without losing information on a round trip. This keeps the behaviour of
-`fixture` explicit for every caller in the deps module.
-
-Return Value: `Fixture`, owned by the caller. The caller owns the returned value and may keep it
-after `fixture` ends. No partially built value is ever returned.
-
-Error Handling: `fixture` has no failure path that returns an error; inputs that cannot be handled
-fall back to a well-defined default value. This keeps the behaviour of `fixture` explicit for every
-caller in the deps module.
-
-Side Effects: `fixture` touches the filesystem under the workspace or cache root.
-
-Thread Safety: `fixture` is a free function that keeps no global or static mutable state, so it is
-safe to call from several threads at once with independent arguments.
-
-Usage Context:
-- called by the deps application services when a request needs fixture
-- used in tests to exercise fixture without the full engine
-
-Panics: `fixture` calls `unwrap` only on values whose presence an earlier step already guarantees,
-so the panic marks a broken internal invariant rather than bad input.
-
-Generics: None. No generic parameters.
-Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-Created_on: 19th-Dec-2026
-Created_by: Rusty
-Updated_on: N/A
-Updated_by: N/A
-Reviewed_by: Tyler (Senior Domain Architect)
-Review_date: 19th-Dec-2026
-Domain_expert: Sonny (Domain Expert)
-Related_tickets: N/A
-*/
 fn fixture() -> Fixture {
     let scratch = temp_dir("deps");
     let root = scratch.join("project");
@@ -334,48 +180,6 @@ fn fixture() -> Fixture {
     }
 }
 
-/*
-Purpose: Test `service` checks that service. It belongs to the deps module, which resolves
-lockfile-exact dependency versions and serves their documentation from local package caches without
-network access. It sits in the integration test suite, which drives the public crate API end to end.
-
-Parameters:
-- `f` - the f of type `&Fixture`, borrowed for the duration of the call
-
-Transformation Logic: `service` maps between the in-memory domain values and their stored or wire
-form field by field, without losing information on a round trip. This keeps the behaviour of
-`service` explicit for every caller in the deps module.
-
-Return Value: `DepsDocsApplicationService`, owned by the caller. The caller owns the returned value
-and may keep it after `service` ends. No partially built value is ever returned.
-
-Error Handling: `service` has no failure path that returns an error; inputs that cannot be handled
-fall back to a well-defined default value. This keeps the behaviour of `service` explicit for every
-caller in the deps module.
-
-Side Effects: None. `service` is pure.
-
-Thread Safety: `service` is a free function that keeps no global or static mutable state, so it is
-safe to call from several threads at once with independent arguments.
-
-Usage Context:
-- called by the deps application services when a request needs service
-- used in tests to exercise service without the full engine
-
-Panics: None. `service` does not panic.
-
-Generics: None. No generic parameters.
-Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-Created_on: 19th-Dec-2026
-Created_by: Rusty
-Updated_on: N/A
-Updated_by: N/A
-Reviewed_by: Tyler (Senior Domain Architect)
-Review_date: 19th-Dec-2026
-Domain_expert: Sonny (Domain Expert)
-Related_tickets: N/A
-*/
 fn service(f: &Fixture) -> DepsDocsApplicationService {
     DepsDocsApplicationService::new(
         Box::new(FsProjectFilesAdapter::new(&f.root)),
@@ -384,97 +188,10 @@ fn service(f: &Fixture) -> DepsDocsApplicationService {
     )
 }
 
-/*
-Purpose: Test `budget` checks that budget. It belongs to the deps module, which resolves
-lockfile-exact dependency versions and serves their documentation from local package caches without
-network access. It sits in the integration test suite, which drives the public crate API end to end.
-
-Parameters: None. `budget` takes no arguments.
-
-Transformation Logic: `budget` maps between the in-memory domain values and their stored or wire
-form field by field, without losing information on a round trip. This keeps the behaviour of
-`budget` explicit for every caller in the deps module.
-
-Return Value: `ByteBudget`, owned by the caller. The caller owns the returned value and may keep it
-after `budget` ends. No partially built value is ever returned.
-
-Error Handling: `budget` has no failure path that returns an error; inputs that cannot be handled
-fall back to a well-defined default value. This keeps the behaviour of `budget` explicit for every
-caller in the deps module.
-
-Side Effects: None. `budget` is pure.
-
-Thread Safety: `budget` is a free function that keeps no global or static mutable state, so it is
-safe to call from several threads at once with independent arguments.
-
-Usage Context:
-- called by the deps application services when a request needs budget
-- used in tests to exercise budget without the full engine
-
-Panics: `budget` calls `unwrap` only on values whose presence an earlier step already guarantees, so
-the panic marks a broken internal invariant rather than bad input.
-
-Generics: None. No generic parameters.
-Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-Created_on: 19th-Dec-2026
-Created_by: Rusty
-Updated_on: N/A
-Updated_by: N/A
-Reviewed_by: Tyler (Senior Domain Architect)
-Review_date: 19th-Dec-2026
-Domain_expert: Sonny (Domain Expert)
-Related_tickets: N/A
-*/
 fn budget() -> ByteBudget {
     ByteBudget::new(8192).unwrap()
 }
 
-/*
-Purpose: Test `lists_every_lockfile_and_package` checks that lists every lockfile and package. It
-belongs to the deps module, which resolves lockfile-exact dependency versions and serves their
-documentation from local package caches without network access. It sits in the integration test
-suite, which drives the public crate API end to end.
-
-Parameters: None. `lists_every_lockfile_and_package` takes no arguments.
-
-Transformation Logic: `lists_every_lockfile_and_package` maps between the in-memory domain values
-and their stored or wire form field by field, without losing information on a round trip. This keeps
-the behaviour of `lists_every_lockfile_and_package` explicit for every caller in the deps module.
-
-Return Value: None. `lists_every_lockfile_and_package` returns unit and reports its outcome through
-its side effects.
-
-Error Handling: `lists_every_lockfile_and_package` has no failure path that returns an error; inputs
-that cannot be handled fall back to a well-defined default value. This keeps the behaviour of
-`lists_every_lockfile_and_package` explicit for every caller in the deps module.
-
-Side Effects: `lists_every_lockfile_and_package` touches the filesystem under the workspace or cache
-root.
-
-Thread Safety: `lists_every_lockfile_and_package` is a free function that keeps no global or static
-mutable state, so it is safe to call from several threads at once with independent arguments.
-
-Usage Context:
-- called by the deps application services when a request needs lists every lockfile and package
-- used in tests to exercise lists every lockfile and package without the full engine
-
-Panics: `lists_every_lockfile_and_package` calls `unwrap`, an assertion macro only on values whose
-presence an earlier step already guarantees, so the panic marks a broken internal invariant rather
-than bad input.
-
-Generics: None. No generic parameters.
-Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-Created_on: 19th-Dec-2026
-Created_by: Rusty
-Updated_on: N/A
-Updated_by: N/A
-Reviewed_by: Tyler (Senior Domain Architect)
-Review_date: 19th-Dec-2026
-Domain_expert: Sonny (Domain Expert)
-Related_tickets: N/A
-*/
 #[test]
 fn lists_every_lockfile_and_package() {
     let f = fixture();
@@ -500,57 +217,6 @@ fn lists_every_lockfile_and_package() {
     fs::remove_dir_all(&f.scratch).unwrap();
 }
 
-/*
-Purpose: Test `renders_public_api_for_each_ecosystem_at_the_locked_version` checks that renders
-public api for each ecosystem at the locked version. It belongs to the deps module, which resolves
-lockfile-exact dependency versions and serves their documentation from local package caches without
-network access. It sits in the integration test suite, which drives the public crate API end to end.
-
-Parameters: None. `renders_public_api_for_each_ecosystem_at_the_locked_version` takes no arguments.
-
-Transformation Logic: `renders_public_api_for_each_ecosystem_at_the_locked_version` maps between the
-in-memory domain values and their stored or wire form field by field, without losing information on
-a round trip. This keeps the behaviour of
-`renders_public_api_for_each_ecosystem_at_the_locked_version` explicit for every caller in the deps
-module.
-
-Return Value: None. `renders_public_api_for_each_ecosystem_at_the_locked_version` returns unit and
-reports its outcome through its side effects.
-
-Error Handling: `renders_public_api_for_each_ecosystem_at_the_locked_version` has no failure path
-that returns an error; inputs that cannot be handled fall back to a well-defined default value. This
-keeps the behaviour of `renders_public_api_for_each_ecosystem_at_the_locked_version` explicit for
-every caller in the deps module.
-
-Side Effects: `renders_public_api_for_each_ecosystem_at_the_locked_version` touches the filesystem
-under the workspace or cache root.
-
-Thread Safety: `renders_public_api_for_each_ecosystem_at_the_locked_version` is a free function that
-keeps no global or static mutable state, so it is safe to call from several threads at once with
-independent arguments.
-
-Usage Context:
-- called by the deps application services when a request needs renders public api for each ecosystem
-  at the locked version
-- used in tests to exercise renders public api for each ecosystem at the locked version without the
-  full engine
-
-Panics: `renders_public_api_for_each_ecosystem_at_the_locked_version` calls `unwrap`, an assertion
-macro only on values whose presence an earlier step already guarantees, so the panic marks a broken
-internal invariant rather than bad input.
-
-Generics: None. No generic parameters.
-Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-Created_on: 19th-Dec-2026
-Created_by: Rusty
-Updated_on: N/A
-Updated_by: N/A
-Reviewed_by: Tyler (Senior Domain Architect)
-Review_date: 19th-Dec-2026
-Domain_expert: Sonny (Domain Expert)
-Related_tickets: N/A
-*/
 #[test]
 fn renders_public_api_for_each_ecosystem_at_the_locked_version() {
     let f = fixture();
@@ -611,59 +277,6 @@ fn renders_public_api_for_each_ecosystem_at_the_locked_version() {
     fs::remove_dir_all(&f.scratch).unwrap();
 }
 
-/*
-Purpose: Test `reports_missing_sources_unknown_packages_and_missing_lockfiles` checks that reports
-missing sources unknown packages and missing lockfiles. It belongs to the deps module, which
-resolves lockfile-exact dependency versions and serves their documentation from local package caches
-without network access. It sits in the integration test suite, which drives the public crate API end
-to end.
-
-Parameters: None. `reports_missing_sources_unknown_packages_and_missing_lockfiles` takes no
-arguments.
-
-Transformation Logic: `reports_missing_sources_unknown_packages_and_missing_lockfiles` maps between
-the in-memory domain values and their stored or wire form field by field, without losing information
-on a round trip. This keeps the behaviour of
-`reports_missing_sources_unknown_packages_and_missing_lockfiles` explicit for every caller in the
-deps module.
-
-Return Value: None. `reports_missing_sources_unknown_packages_and_missing_lockfiles` returns unit
-and reports its outcome through its side effects.
-
-Error Handling: `reports_missing_sources_unknown_packages_and_missing_lockfiles` has no failure path
-that returns an error; inputs that cannot be handled fall back to a well-defined default value. This
-keeps the behaviour of `reports_missing_sources_unknown_packages_and_missing_lockfiles` explicit for
-every caller in the deps module.
-
-Side Effects: `reports_missing_sources_unknown_packages_and_missing_lockfiles` touches the
-filesystem under the workspace or cache root.
-
-Thread Safety: `reports_missing_sources_unknown_packages_and_missing_lockfiles` is a free function
-that keeps no global or static mutable state, so it is safe to call from several threads at once
-with independent arguments.
-
-Usage Context:
-- called by the deps application services when a request needs reports missing sources unknown
-  packages and missing lockfiles
-- used in tests to exercise reports missing sources unknown packages and missing lockfiles without
-  the full engine
-
-Panics: `reports_missing_sources_unknown_packages_and_missing_lockfiles` calls `unwrap`, an
-assertion macro only on values whose presence an earlier step already guarantees, so the panic marks
-a broken internal invariant rather than bad input.
-
-Generics: None. No generic parameters.
-Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-Created_on: 19th-Dec-2026
-Created_by: Rusty
-Updated_on: N/A
-Updated_by: N/A
-Reviewed_by: Tyler (Senior Domain Architect)
-Review_date: 19th-Dec-2026
-Domain_expert: Sonny (Domain Expert)
-Related_tickets: N/A
-*/
 #[test]
 fn reports_missing_sources_unknown_packages_and_missing_lockfiles() {
     let f = fixture();
@@ -698,4 +311,143 @@ fn reports_missing_sources_unknown_packages_and_missing_lockfiles() {
     );
     fs::remove_dir_all(&f.scratch).unwrap();
     fs::remove_dir_all(&empty).unwrap();
+}
+
+fn locked(
+    ecosystem: Ecosystem,
+    name: &str,
+    version: &str,
+    location: Option<&str>,
+) -> LockedPackage {
+    LockedPackage {
+        ecosystem,
+        name: name.to_string(),
+        version: version.to_string(),
+        lockfile: "lock".to_string(),
+        location: location.map(str::to_string),
+    }
+}
+
+fn assert_inside(source: &deps_domain::PackageSource, root: &Path) {
+    let root = root.canonicalize().unwrap();
+    for file in &source.files {
+        let file = Path::new(file).canonicalize().unwrap();
+        assert!(
+            file.starts_with(&root),
+            "{} escaped {}",
+            file.display(),
+            root.display()
+        );
+    }
+}
+
+#[test]
+fn refuses_package_paths_that_climb_out_or_are_absolute() {
+    let scratch = temp_dir("traversal");
+    let root = scratch.join("project");
+    let cargo_home = scratch.join("cargo-home");
+    // A secret outside every cache root that a hostile package tries to reach.
+    write(&scratch, "secret/passwd.rs", "pub fn leaked() {}\n");
+    write(
+        &scratch,
+        "secret/passwd.d.ts",
+        "export declare function leaked(): void;\n",
+    );
+    write(&scratch, "secret/passwd.py", "def leaked():\n    pass\n");
+    let secret_abs = scratch.join("secret").canonicalize().unwrap();
+    let registry = cargo_home.join("registry/src/index");
+    // Cargo: `[lib] path` climbing out with `..`, and an absolute `[lib] path`.
+    write(
+        &registry,
+        "climb-1.0.0/Cargo.toml",
+        "[package]\nname = \"climb\"\n\n[lib]\npath = \"../../../../secret/passwd.rs\"\n",
+    );
+    write(
+        &registry,
+        "abs-1.0.0/Cargo.toml",
+        &format!(
+            "[package]\nname = \"abs\"\n\n[lib]\npath = \"{}/passwd.rs\"\n",
+            secret_abs.display()
+        ),
+    );
+    write(&registry, "climb-1.0.0/src/lib.rs", "pub fn inside() {}\n");
+    write(&registry, "abs-1.0.0/src/lib.rs", "pub fn inside() {}\n");
+    // PyPI: top_level.txt naming `../../..` and an absolute module path.
+    let site = root.join(".venv/lib/python3.12/site-packages");
+    write(
+        &site,
+        "evil-1.0.dist-info/top_level.txt",
+        &format!(
+            "../../../../../secret/passwd\n{}/passwd\n",
+            secret_abs.display()
+        ),
+    );
+    write(
+        &site,
+        "evil-1.0.dist-info/RECORD",
+        "../../../../../secret/passwd.py,,\n",
+    );
+    let adapter = LocalDependencySourcesAdapter::new(
+        &root,
+        DependencyHomes {
+            cargo_home: Some(cargo_home.clone()),
+            gradle_home: None,
+            gradle_sources: Some(scratch.join("gradle-sources")),
+            virtual_env: None,
+        },
+    );
+    for name in ["climb", "abs"] {
+        let found = adapter
+            .locate(&locked(Ecosystem::Cargo, name, "1.0.0", None))
+            .unwrap();
+        assert_inside(&found, &registry);
+        assert!(found.files.iter().all(|f| !f.contains("passwd")));
+    }
+    let hostile = [
+        locked(Ecosystem::Cargo, "../../../../../secret/passwd", "1", None),
+        locked(Ecosystem::Npm, "x", "1", Some("../secret")),
+        locked(
+            Ecosystem::Npm,
+            "x",
+            "1",
+            Some(&secret_abs.display().to_string()),
+        ),
+        locked(Ecosystem::Npm, "../../secret", "1", None),
+        locked(Ecosystem::Pypi, "evil", "1.0", None),
+        locked(Ecosystem::Gradle, "..:..", "../secret", None),
+        locked(Ecosystem::SwiftPm, "../../secret", "1", None),
+        locked(Ecosystem::SwiftPm, "/etc", "1", None),
+    ];
+    for pkg in &hostile {
+        let err = adapter.locate(pkg).unwrap_err();
+        assert_eq!(err.code, ErrorCode::DependencySourceMissing, "{pkg:?}");
+    }
+    fs::remove_dir_all(&scratch).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn refuses_symlinks_that_point_outside_the_package_root() {
+    let scratch = temp_dir("symlink");
+    let root = scratch.join("project");
+    write(
+        &scratch,
+        "secret/index.d.ts",
+        "export declare function leaked(): void;\n",
+    );
+    write(&scratch, "secret/package.json", "{}");
+    fs::create_dir_all(root.join("node_modules")).unwrap();
+    std::os::unix::fs::symlink(scratch.join("secret"), root.join("node_modules/evil")).unwrap();
+    let site = root.join(".venv/lib/python3.12/site-packages");
+    write(&site, "evil-1.0.dist-info/top_level.txt", "evil\n");
+    std::os::unix::fs::symlink(scratch.join("secret"), site.join("evil")).unwrap();
+    let adapter = LocalDependencySourcesAdapter::new(&root, DependencyHomes::default());
+    for pkg in [
+        locked(Ecosystem::Npm, "evil", "1.0", None),
+        locked(Ecosystem::Pypi, "evil", "1.0", None),
+    ] {
+        let err = adapter.locate(&pkg).unwrap_err();
+        assert_eq!(err.code, ErrorCode::DependencySourceMissing, "{pkg:?}");
+    }
+    fs::remove_dir_all(&scratch).unwrap();
 }

@@ -10,10 +10,10 @@ without network access. It sits in the domain layer, which holds pure types and 
 no I/O. This keeps the behaviour of `ApiExtractor` explicit for every caller in the deps module.
 
 Business Rules: `ApiExtractor` keeps the deps module rules in one place so every caller applies them
-the same way. `ApiExtractor` stays deterministic for the same inputs so repeated agent requests give
-the same answer. This keeps the behaviour of `ApiExtractor` explicit for every caller in the deps
-module. The deps module resolves lockfile-exact dependency versions and serves their documentation
-from local package caches without network access.
+the same way. `ApiExtractor` gives the same answer for the same inputs as long as the files, stores
+or processes behind it are unchanged. This keeps the behaviour of `ApiExtractor` explicit for every
+caller in the deps module. The deps module resolves lockfile-exact dependency versions and serves
+their documentation from local package caches without network access.
 
 Contract Guarantees:
 - `ApiExtractor` never returns a value that breaks the invariants of its own type
@@ -21,12 +21,12 @@ Contract Guarantees:
 
 Implementation Responsibilities:
 - `ApiExtractor` keeps the deps module rules in one place so every caller applies them the same way
-- `ApiExtractor` stays deterministic for the same inputs so repeated agent requests give the same
-  answer
+- `ApiExtractor` gives the same answer for the same inputs as long as the files, stores or processes
+  behind it are unchanged
 
 Usage Context:
 - called by the deps application services when a request needs api extractor
-- used in tests to exercise api extractor without the full engine
+- not referenced directly by any test
 
 Methods:
 - `extract` - extract
@@ -51,18 +51,19 @@ pub trait ApiExtractor {
     their documentation from local package caches without network access. It sits in the domain
     layer, which holds pure types and rules and performs no I/O.
 
-    Algorithm: `ApiExtractor::extract` reads its inputs, applies the deps rules in a fixed order and
-    returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `ApiExtractor::extract` is a port method whose adapter reads the package's source
+    files, so its result depends on that external state as well as on its arguments.
 
     Business Rules Applied: `ApiExtractor::extract` keeps the deps module rules in one place so
-    every caller applies them the same way. `ApiExtractor::extract` stays deterministic for the same
-    inputs so repeated agent requests give the same answer.
+    every caller applies them the same way. `ApiExtractor::extract` gives the same answer for the
+    same inputs as long as the external state it reads is unchanged.
 
     Validation Steps: `ApiExtractor::extract` performs no runtime validation of its own; the types
     of its inputs already carry every invariant it needs, so invalid values cannot reach it. This
     keeps the behaviour of `ApiExtractor::extract` explicit for every caller in the deps module.
 
-    Side Effects: None. `ApiExtractor::extract` is pure.
+    Side Effects: `ApiExtractor::extract` is a port method whose adapter reads the package's source
+    files.
 
     Domain Errors:
     - `EngineError` when the input or the underlying resource cannot satisfy the request
@@ -75,19 +76,19 @@ pub trait ApiExtractor {
     after a successful call the result satisfies the invariants of its type and the inputs are
     unchanged.
 
-    Performance: `ApiExtractor::extract` runs in constant time apart from the allocation of the
-    value it returns.
+    Performance: The cost of `ApiExtractor::extract` is dominated by I/O: it is a port method whose
+    adapter reads the package's source files.
 
     Thread Safety: `ApiExtractor::extract` takes `&self` and does not mutate shared state through
     it, so concurrent calls on a shared reference are as safe as the receiver type allows.
 
     Business Impact: `ApiExtractor::extract` keeps the deps module rules in one place so every
-    caller applies them the same way. `ApiExtractor::extract` stays deterministic for the same
-    inputs so repeated agent requests give the same answer.
+    caller applies them the same way. `ApiExtractor::extract` gives the same answer for the same
+    inputs as long as the external state it reads is unchanged.
 
     Domain Standards: `ApiExtractor::extract` keeps the deps module rules in one place so every
-    caller applies them the same way. `ApiExtractor::extract` stays deterministic for the same
-    inputs so repeated agent requests give the same answer.
+    caller applies them the same way. `ApiExtractor::extract` gives the same answer for the same
+    inputs as long as the external state it reads is unchanged.
 
     Parameters:
     - `source` - the source of type `&PackageSource`, borrowed for the duration of the call;

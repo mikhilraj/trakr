@@ -3,9 +3,9 @@
 
 /*
 Purpose: The `adapters` module declares `ast_fold_region_adapter`, `fs_workspace_adapter`. It
-belongs to the folder module, which folds source files into token-budgeted outlines that an agent
-can expand back to the exact original text. It sits in the infrastructure layer, which implements
-domain ports against SQLite, the filesystem, tree-sitter and git. Its submodules are
+belongs to the folder module, which folds source files into byte-budgeted outlines that an agent can
+expand back to the exact original text. It sits in the infrastructure layer, which implements domain
+ports against SQLite, the filesystem, tree-sitter and git. Its submodules are
 `ast_fold_region_adapter`, `fs_workspace_adapter`. This keeps the behaviour of `adapters` explicit
 for every caller in the folder module.
 
@@ -30,7 +30,7 @@ pub mod adapters;
 
 /*
 Purpose: The `repositories` module declares `sqlite_fold_repository`. It belongs to the folder
-module, which folds source files into token-budgeted outlines that an agent can expand back to the
+module, which folds source files into byte-budgeted outlines that an agent can expand back to the
 exact original text. It sits in the infrastructure layer, which implements domain ports against
 SQLite, the filesystem, tree-sitter and git. Its submodules are `sqlite_fold_repository`. This keeps
 the behaviour of `repositories` explicit for every caller in the folder module.

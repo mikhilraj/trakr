@@ -333,36 +333,42 @@ fn strip_side(rest: &str, prefix: &str) -> Option<String> {
 }
 
 /*
-Module Purpose: The `tests` module holds `parses_hunks_renames_additions_and_deletions`. It belongs
-to the graph module, which turns indexed definitions and references into a weighted symbol graph
-that powers the ranked repo map and change impact reports.
+Module Purpose: The `tests` module holds the unit tests of `file_change.rs`:
+`parses_hunks_renames_additions_and_deletions`. It is compiled only under `cfg(test)`, so it is not
+part of the built library, and it reaches the private items of the file through `use super::*`.
+Following the [test_code] rule, the test functions inside it carry no item comments; their names say
+what they check. The tests build every value they need in memory, call the items under test directly
+and compare the results with assertions, so a failure points at the exact item and input that broke.
 
-Value Object Pattern: `tests` hands out owned values or shared borrows only; no setter mutates a
-stored value after construction, and two values with equal fields compare equal. This keeps the
-behaviour of `tests` explicit for every caller in the graph module.
+Value Object Pattern: Not applicable: `tests` only holds `#[test]` functions that `cargo test` runs;
+it is excluded from release builds and defines no value object pattern of its own; the items it
+exercises document theirs on their own declarations in this file.
 
 Contains:
-- `parses_hunks_renames_additions_and_deletions` - the parses hunks renames additions and deletions
-  item
+- `parses_hunks_renames_additions_and_deletions` - a unit test of `file_change.rs`
 
-Immutability Contract: `tests` hands out owned values or shared borrows only; no setter mutates a
-stored value after construction, and two values with equal fields compare equal.
+Immutability Contract: Not applicable: `tests` only holds `#[test]` functions that `cargo test`
+runs; it is excluded from release builds and defines no immutability contract of its own; the items
+it exercises document theirs on their own declarations in this file.
 
-Equality Semantics: `tests` hands out owned values or shared borrows only; no setter mutates a
-stored value after construction, and two values with equal fields compare equal.
+Equality Semantics: Not applicable: `tests` only holds `#[test]` functions that `cargo test` runs;
+it is excluded from release builds and defines no equality semantics of its own; the items it
+exercises document theirs on their own declarations in this file.
 
-Validation Strategy: `tests` performs no runtime validation of its own; the types of its inputs
-already carry every invariant it needs, so invalid values cannot reach it.
+Validation Strategy: Not applicable: `tests` only holds `#[test]` functions that `cargo test` runs;
+it is excluded from release builds and defines no validation strategy of its own; the items it
+exercises document theirs on their own declarations in this file.
 
-Usage Examples: Call `tests` from the graph services with already validated inputs and use the
-result directly.
+Usage Examples: Not applicable: `tests` only holds `#[test]` functions that `cargo test` runs; it is
+excluded from release builds and defines no usage examples of its own; the items it exercises
+document theirs on their own declarations in this file.
 
-Domain Context: `tests` gathers the tests items of the graph domain crate under one path. `tests`
-keeps each tests item in its own file so every item has one home.
+Domain Context: Not applicable: `tests` only holds `#[test]` functions that `cargo test` runs; it is
+excluded from release builds and defines no domain context of its own; the items it exercises
+document theirs on their own declarations in this file.
 
 Related Modules:
-- `parses_hunks_renames_additions_and_deletions` - the parses hunks renames additions and deletions
-  item
+- `super::*` - the items of the enclosing file that the tests exercise
 
 Created_on: 19th-Dec-2026
 Created_by: Rusty
@@ -377,70 +383,6 @@ Related_tickets: N/A
 mod tests {
     use super::*;
 
-    /*
-    Purpose: Test `parses_hunks_renames_additions_and_deletions` checks that parses hunks renames
-    additions and deletions. It belongs to the graph module, which turns indexed definitions and
-    references into a weighted symbol graph that powers the ranked repo map and change impact
-    reports.
-
-    Construction Pattern: `parses_hunks_renames_additions_and_deletions` is built once with all its
-    fields and then used read-only until it is dropped; it holds no state machine of its own.
-
-    Business Rules:
-    - `parses_hunks_renames_additions_and_deletions` keeps the graph module rules in one place so
-      every caller applies them the same way
-    - `parses_hunks_renames_additions_and_deletions` stays deterministic for the same inputs so
-      repeated agent requests give the same answer
-
-    Parameters: None. `parses_hunks_renames_additions_and_deletions` takes no arguments.
-
-    Return Value: None. `parses_hunks_renames_additions_and_deletions` returns unit and reports its
-    outcome through its side effects.
-
-    Validation: None. `parses_hunks_renames_additions_and_deletions` performs no validation of its
-    own.
-
-    Error Conditions: None. `parses_hunks_renames_additions_and_deletions` cannot fail.
-
-    Edge Cases:
-    - empty input to `parses_hunks_renames_additions_and_deletions` yields an empty result rather
-      than an error
-    - repeated calls to `parses_hunks_renames_additions_and_deletions` with the same input give the
-      same result
-
-    Dependencies:
-    - `parses_hunks_renames_additions_and_deletions` - the only item this section concerns
-
-    Immutability Guarantee: `parses_hunks_renames_additions_and_deletions` hands out owned values or
-    shared borrows only; no setter mutates a stored value after construction, and two values with
-    equal fields compare equal.
-
-    Usage Example: Call `parses_hunks_renames_additions_and_deletions` from the graph services with
-    already validated inputs and use the result directly.
-
-    Related Functions:
-    - `parses_hunks_renames_additions_and_deletions` - the only item this section concerns
-
-    Domain Standards: `parses_hunks_renames_additions_and_deletions` keeps the graph module rules in
-    one place so every caller applies them the same way.
-    `parses_hunks_renames_additions_and_deletions` stays deterministic for the same inputs so
-    repeated agent requests give the same answer.
-
-    Tested Scenarios:
-    - empty input to `parses_hunks_renames_additions_and_deletions` yields an empty result rather
-      than an error
-    - repeated calls to `parses_hunks_renames_additions_and_deletions` with the same input give the
-      same result
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn parses_hunks_renames_additions_and_deletions() {
         let diff = "diff --git a/src/a.rs b/src/a.rs

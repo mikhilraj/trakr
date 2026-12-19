@@ -27,8 +27,8 @@ inline literals, and depends only on the layers below its own.
 Integration Approach: `GitDiffAdapter` has the integration approach expected of the graph
 infrastructure layer and adds no special behaviour of its own.
 
-Performance Considerations: `GitDiffAdapter` runs in constant time apart from the allocation of the
-value it returns.
+Performance Considerations: Building or reading a `GitDiffAdapter` value costs no more than its
+fields; the cost of each method is stated on that method.
 
 Error Handling: `GitDiffAdapter` itself has no failure mode; the operations that use it return
 `Result` values with the engine error codes.
@@ -68,16 +68,16 @@ impl GitDiffAdapter {
     returns the first decisive result, so the outcome depends only on the inputs.
 
     External Operations:
-    - `GitDiffAdapter::new` performs no external operation; it works on values already in memory
+    - `GitDiffAdapter::new` reads and writes nothing outside memory; it works on its arguments
 
-    Data Serialization: `GitDiffAdapter::new` maps between the in-memory domain values and their
-    stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `GitDiffAdapter::new` derives its result from its inputs; it does not
+    convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `GitDiffAdapter::new` performs no runtime validation; typed inputs carry every invariant
 
     Side Effects:
-    - `GitDiffAdapter::new` performs no I/O and changes no shared state
+    - `GitDiffAdapter::new` reads and writes nothing outside memory
 
     Technical Errors:
     - `GitDiffAdapter::new` raises no technical error of its own; it never returns `Result`
@@ -105,7 +105,8 @@ impl GitDiffAdapter {
 
     Returns: `GitDiffAdapter`, owned by the caller.
 
-    Generics: None. No generic parameters.
+    Generics: `root` is `impl Into<PathBuf>`, so each call is monomorphised for the concrete
+    argument type.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
     Created_on: 19th-Dec-2026
@@ -128,15 +129,15 @@ impl GitDiffAdapter {
     infrastructure layer, which implements domain ports against SQLite, the filesystem, tree-sitter
     and git.
 
-    Algorithm: `GitDiffAdapter::git` reads its inputs, applies the graph rules in a fixed order and
-    returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `GitDiffAdapter::git` runs the `git` executable as a child process, so its result
+    depends on that external state as well as on its arguments.
 
     External Operations:
-    - `GitDiffAdapter::git` spawns an external process and waits for it to finish
-    - `GitDiffAdapter::git` writes to an output stream supplied by the caller
+    - `GitDiffAdapter::git` spawns an external `git` child process and captures its stdout and
+      stderr via `Command::output()`
 
-    Data Serialization: `GitDiffAdapter::git` maps between the in-memory domain values and their
-    stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `GitDiffAdapter::git` derives its result from its inputs and the external
+    state it reads; it does not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - Check `!output.status.success()` and take the early branch when it holds.
@@ -144,8 +145,7 @@ impl GitDiffAdapter {
       when it holds.
 
     Side Effects:
-    - spawns an external process and waits for it to finish
-    - writes to an output stream supplied by the caller
+    - spawns an external `git` child process and waits for it to finish
 
     Technical Errors:
     - `EngineError` with code `GitUnavailable`, returned when the git unavailable case occurs
@@ -222,21 +222,20 @@ impl GitDiffAdapter {
     infrastructure layer, which implements domain ports against SQLite, the filesystem, tree-sitter
     and git.
 
-    Algorithm: `GitDiffAdapter::has_head` reads its inputs, applies the graph rules in a fixed order
-    and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `GitDiffAdapter::has_head` runs the `git` executable as a child process, so its
+    result depends on that external state as well as on its arguments.
 
     External Operations:
-    - `GitDiffAdapter::has_head` performs no external operation; it works on values already in
-      memory
+    - `GitDiffAdapter::has_head` runs the `git` executable as a child process
 
-    Data Serialization: `GitDiffAdapter::has_head` maps between the in-memory domain values and
-    their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `GitDiffAdapter::has_head` derives its result from its inputs and the
+    external state it reads; it does not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `GitDiffAdapter::has_head` performs no runtime validation; typed inputs carry every invariant
 
     Side Effects:
-    - `GitDiffAdapter::has_head` performs no I/O and changes no shared state
+    - `GitDiffAdapter::has_head` runs the `git` executable as a child process
 
     Technical Errors:
     - `GitDiffAdapter::has_head` raises no technical error of its own; it never returns `Result`
@@ -247,8 +246,8 @@ impl GitDiffAdapter {
     values; after a successful call the result satisfies the invariants of its type and the inputs
     are unchanged.
 
-    Performance: `GitDiffAdapter::has_head` runs in constant time apart from the allocation of the
-    value it returns.
+    Performance: The cost of `GitDiffAdapter::has_head` is dominated by I/O: it runs the `git`
+    executable as a child process.
 
     Thread Safety: `GitDiffAdapter::has_head` takes `&self` and does not mutate shared state through
     it, so concurrent calls on a shared reference are as safe as the receiver type allows.
@@ -297,14 +296,14 @@ impl DiffSource for GitDiffAdapter {
     infrastructure layer, which implements domain ports against SQLite, the filesystem, tree-sitter
     and git.
 
-    Algorithm: `GitDiffAdapter::changes` reads its inputs, applies the graph rules in a fixed order
-    and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `GitDiffAdapter::changes` runs the `git` executable as a child process, so its result
+    depends on that external state as well as on its arguments.
 
     External Operations:
-    - `GitDiffAdapter::changes` performs no external operation; it works on values already in memory
+    - `GitDiffAdapter::changes` runs the `git` executable as a child process
 
-    Data Serialization: `GitDiffAdapter::changes` maps between the in-memory domain values and their
-    stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `GitDiffAdapter::changes` derives its result from its inputs and the
+    external state it reads; it does not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - Check `self.git(&["rev-parse", "--is-inside-work-tree"]).is_err()` and take the early branch
@@ -315,7 +314,7 @@ impl DiffSource for GitDiffAdapter {
     - Check `!changes.iter().any(|c| c.path == path)` and take the early branch when it holds.
 
     Side Effects:
-    - `GitDiffAdapter::changes` performs no I/O and changes no shared state
+    - `GitDiffAdapter::changes` runs the `git` executable as a child process
 
     Technical Errors:
     - `EngineError` with code `GitUnavailable`, returned when the git unavailable case occurs
@@ -329,8 +328,8 @@ impl DiffSource for GitDiffAdapter {
     values; after a successful call the result satisfies the invariants of its type and the inputs
     are unchanged.
 
-    Performance: `GitDiffAdapter::changes` runs in time linear in the size of its input collections
-    and allocates only the values it returns.
+    Performance: `GitDiffAdapter::changes` cost is dominated by spawning the `git` subprocess and
+    reading its diff output.
 
     Thread Safety: `GitDiffAdapter::changes` takes `&self` and does not mutate shared state through
     it, so concurrent calls on a shared reference are as safe as the receiver type allows.

@@ -1,6 +1,6 @@
 /*
 Module Purpose: The `fold_region_service` module holds `FoldRegionSource`. It belongs to the folder
-module, which folds source files into token-budgeted outlines that an agent can expand back to the
+module, which folds source files into byte-budgeted outlines that an agent can expand back to the
 exact original text. It sits in the domain layer, which holds pure types and rules and performs no
 I/O. It exports `FoldRegionSource`. This keeps the behaviour of `fold_region_service` explicit for
 every caller in the folder module.
@@ -8,7 +8,7 @@ every caller in the folder module.
 Contract Philosophy: `fold_region_service` follows the workspace rules for layering, typed errors
 and no inline literals, and depends only on the layers below its own. This keeps the behaviour of
 `fold_region_service` explicit for every caller in the folder module. The folder module folds source
-files into token-budgeted outlines that an agent can expand back to the exact original text.
+files into byte-budgeted outlines that an agent can expand back to the exact original text.
 
 Key Contracts:
 - `FoldRegionSource` - the fold region source item
@@ -20,13 +20,13 @@ keeps the behaviour of `fold_region_service` explicit for every caller in the fo
 
 Usage Patterns: Call `fold_region_service` from the folder services with already validated inputs
 and use the result directly. This keeps the behaviour of `fold_region_service` explicit for every
-caller in the folder module. The folder module folds source files into token-budgeted outlines that
+caller in the folder module. The folder module folds source files into byte-budgeted outlines that
 an agent can expand back to the exact original text.
 
 Design Principles: `fold_region_service` follows the workspace rules for layering, typed errors and
 no inline literals, and depends only on the layers below its own. This keeps the behaviour of
 `fold_region_service` explicit for every caller in the folder module. The folder module folds source
-files into token-budgeted outlines that an agent can expand back to the exact original text.
+files into byte-budgeted outlines that an agent can expand back to the exact original text.
 
 Related Modules: `the` - a crate this file imports. `FoldRegionSource` - the fold region source
 item. This keeps the behaviour of `fold_region_service` explicit for every caller in the folder
@@ -45,7 +45,7 @@ pub mod fold_region_service;
 
 /*
 Module Purpose: The `workspace_service` module holds `WorkspaceFiles`. It belongs to the folder
-module, which folds source files into token-budgeted outlines that an agent can expand back to the
+module, which folds source files into byte-budgeted outlines that an agent can expand back to the
 exact original text. It sits in the domain layer, which holds pure types and rules and performs no
 I/O. It exports `WorkspaceFiles`. This keeps the behaviour of `workspace_service` explicit for every
 caller in the folder module.
@@ -53,7 +53,7 @@ caller in the folder module.
 Contract Philosophy: `workspace_service` follows the workspace rules for layering, typed errors and
 no inline literals, and depends only on the layers below its own. This keeps the behaviour of
 `workspace_service` explicit for every caller in the folder module. The folder module folds source
-files into token-budgeted outlines that an agent can expand back to the exact original text.
+files into byte-budgeted outlines that an agent can expand back to the exact original text.
 
 Key Contracts:
 - `WorkspaceFiles` - the workspace files item
@@ -65,17 +65,17 @@ keeps the behaviour of `workspace_service` explicit for every caller in the fold
 
 Usage Patterns: Call `workspace_service` from the folder services with already validated inputs and
 use the result directly. This keeps the behaviour of `workspace_service` explicit for every caller
-in the folder module. The folder module folds source files into token-budgeted outlines that an
-agent can expand back to the exact original text.
+in the folder module. The folder module folds source files into byte-budgeted outlines that an agent
+can expand back to the exact original text.
 
 Design Principles: `workspace_service` follows the workspace rules for layering, typed errors and no
 inline literals, and depends only on the layers below its own. This keeps the behaviour of
 `workspace_service` explicit for every caller in the folder module. The folder module folds source
-files into token-budgeted outlines that an agent can expand back to the exact original text.
+files into byte-budgeted outlines that an agent can expand back to the exact original text.
 
 Related Modules: `WorkspaceFiles` - the workspace files item. This keeps the behaviour of
 `workspace_service` explicit for every caller in the folder module. The folder module folds source
-files into token-budgeted outlines that an agent can expand back to the exact original text.
+files into byte-budgeted outlines that an agent can expand back to the exact original text.
 
 Created_on: 19th-Dec-2026
 Created_by: Rusty

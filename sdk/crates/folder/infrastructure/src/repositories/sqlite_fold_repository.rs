@@ -25,11 +25,11 @@ CREATE INDEX IF NOT EXISTS folds_path ON folds(path);
 
 /*
 Description: `SqliteFoldRepository` is the sqlite fold repository type of the folder infrastructure
-layer. It belongs to the folder module, which folds source files into token-budgeted outlines that
-an agent can expand back to the exact original text. It sits in the infrastructure layer, which
+layer. It belongs to the folder module, which folds source files into byte-budgeted outlines that an
+agent can expand back to the exact original text. It sits in the infrastructure layer, which
 implements domain ports against SQLite, the filesystem, tree-sitter and git. This keeps the
 behaviour of `SqliteFoldRepository` explicit for every caller in the folder module. The folder
-module folds source files into token-budgeted outlines that an agent can expand back to the exact
+module folds source files into byte-budgeted outlines that an agent can expand back to the exact
 original text.
 
 Implements: `FoldRepository` - implemented in this file for `SqliteFoldRepository`.
@@ -72,18 +72,18 @@ pub struct SqliteFoldRepository {
 impl SqliteFoldRepository {
     /*
     Description: The method `SqliteFoldRepository::open` opens the underlying resource and returns a
-    ready handle. It belongs to the folder module, which folds source files into token-budgeted
+    ready handle. It belongs to the folder module, which folds source files into byte-budgeted
     outlines that an agent can expand back to the exact original text. It sits in the infrastructure
     layer, which implements domain ports against SQLite, the filesystem, tree-sitter and git.
 
-    Algorithm: `SqliteFoldRepository::open` reads its inputs, applies the folder rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `SqliteFoldRepository::open` creates the cache directory and opens or creates the
+    local SQLite database, so its result depends on that external state as well as on its arguments.
 
     Database Operations:
     - `SqliteFoldRepository::open` reads or writes rows in the local SQLite index
 
-    Data Mapping: `SqliteFoldRepository::open` maps between the in-memory domain values and their
-    stored or wire form field by field, without losing information on a round trip.
+    Data Mapping: `SqliteFoldRepository::open` derives its result from its inputs and the external
+    state it reads; it does not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `SqliteFoldRepository::open` performs no runtime validation; typed inputs carry every
@@ -143,12 +143,12 @@ impl SqliteFoldRepository {
 impl FoldRepository for SqliteFoldRepository {
     /*
     Description: The method `SqliteFoldRepository::save` persists the change to the store. It
-    belongs to the folder module, which folds source files into token-budgeted outlines that an
-    agent can expand back to the exact original text. It sits in the infrastructure layer, which
+    belongs to the folder module, which folds source files into byte-budgeted outlines that an agent
+    can expand back to the exact original text. It sits in the infrastructure layer, which
     implements domain ports against SQLite, the filesystem, tree-sitter and git.
 
-    Algorithm: `SqliteFoldRepository::save` reads its inputs, applies the folder rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `SqliteFoldRepository::save` writes rows to the local SQLite database inside one
+    transaction, so its result depends on that external state as well as on its arguments.
 
     Database Operations:
     - `SqliteFoldRepository::save` reads or writes rows in the local SQLite index
@@ -238,12 +238,12 @@ impl FoldRepository for SqliteFoldRepository {
 
     /*
     Description: The method `SqliteFoldRepository::get` looks up the value. It belongs to the folder
-    module, which folds source files into token-budgeted outlines that an agent can expand back to
+    module, which folds source files into byte-budgeted outlines that an agent can expand back to
     the exact original text. It sits in the infrastructure layer, which implements domain ports
     against SQLite, the filesystem, tree-sitter and git.
 
-    Algorithm: `SqliteFoldRepository::get` reads its inputs, applies the folder rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `SqliteFoldRepository::get` reads rows from the local SQLite database, so its result
+    depends on that external state as well as on its arguments.
 
     Database Operations:
     - `SqliteFoldRepository::get` reads or writes rows in the local SQLite index

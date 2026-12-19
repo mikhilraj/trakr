@@ -4,14 +4,14 @@ use crate::models::entities::fold_record::FoldRecord;
 
 /*
 Description: Persists folds so they can be expanded later. It belongs to the folder module, which
-folds source files into token-budgeted outlines that an agent can expand back to the exact original
+folds source files into byte-budgeted outlines that an agent can expand back to the exact original
 text. It sits in the domain layer, which holds pure types and rules and performs no I/O. This keeps
 the behaviour of `FoldRepository` explicit for every caller in the folder module.
 
 Persistence Rules: `FoldRepository` runs its SQLite statements on the connection it owns; a
 multi-statement change runs inside one transaction so a failure leaves no partial write. This keeps
 the behaviour of `FoldRepository` explicit for every caller in the folder module. The folder module
-folds source files into token-budgeted outlines that an agent can expand back to the exact original
+folds source files into byte-budgeted outlines that an agent can expand back to the exact original
 text.
 
 Contract Guarantees:
@@ -21,12 +21,12 @@ Contract Guarantees:
 Implementation Responsibilities:
 - `FoldRepository` keeps the folder module rules in one place so every caller applies them the same
   way
-- `FoldRepository` stays deterministic for the same inputs so repeated agent requests give the same
-  answer
+- `FoldRepository` gives the same answer for the same inputs as long as the files, stores or
+  processes behind it are unchanged
 
 Usage Context:
 - called by the folder application services when a request needs fold repository
-- used in tests to exercise fold repository without the full engine
+- not referenced directly by any test
 
 Methods:
 - `save` - save
@@ -48,23 +48,25 @@ Related_tickets: N/A
 pub trait FoldRepository {
     /*
     Description: The method `FoldRepository::save` updates the value. It belongs to the folder
-    module, which folds source files into token-budgeted outlines that an agent can expand back to
+    module, which folds source files into byte-budgeted outlines that an agent can expand back to
     the exact original text. It sits in the domain layer, which holds pure types and rules and
     performs no I/O.
 
-    Algorithm: `FoldRepository::save` reads its inputs, applies the folder rules in a fixed order
-    and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `FoldRepository::save` is a port method whose adapter writes the fold to the local
+    SQLite fold store, so its result depends on that external state as well as on its arguments.
 
-    Persistence Rules: `FoldRepository::save` opens no transaction; it performs no persistence of
-    its own and works on values already loaded. This keeps the behaviour of `FoldRepository::save`
-    explicit for every caller in the folder module. The folder module folds source files into
-    token-budgeted outlines that an agent can expand back to the exact original text.
+    Persistence Rules: `FoldRepository::save` declares no transaction handling; it is a port method
+    whose adapter writes the fold to the local SQLite fold store. This keeps the behaviour of
+    `FoldRepository::save` explicit for every caller in the folder module. The folder module folds
+    source files into byte-budgeted outlines that an agent can expand back to the exact original
+    text.
 
     Validation Steps:
     1. Accept the already typed inputs of `FoldRepository::save` as valid by construction.
     2. `FoldRepository::save` applies the same rule on every call, independent of call order
 
-    Side Effects: None. `FoldRepository::save` is pure.
+    Side Effects: `FoldRepository::save` is a port method whose adapter writes the fold to the local
+    SQLite fold store.
 
     Persistence Errors:
     - `EngineError` when the input or the underlying resource cannot satisfy the request
@@ -78,18 +80,18 @@ pub trait FoldRepository {
     after a successful call the result satisfies the invariants of its type and the inputs are
     unchanged.
 
-    Performance: `FoldRepository::save` runs in constant time apart from the allocation of the value
-    it returns.
+    Performance: The cost of `FoldRepository::save` is dominated by I/O: it is a port method whose
+    adapter writes the fold to the local SQLite fold store.
 
     Thread Safety: `FoldRepository::save` takes `&self` and does not mutate shared state through it,
     so concurrent calls on a shared reference are as safe as the receiver type allows.
 
-    Persistence Impact: `FoldRepository::save` opens no transaction; it performs no persistence of
-    its own and works on values already loaded. This keeps the behaviour of `FoldRepository::save`
-    explicit for every caller in the folder module.
+    Persistence Impact: `FoldRepository::save` declares no transaction handling; it is a port method
+    whose adapter writes the fold to the local SQLite fold store. This keeps the behaviour of
+    `FoldRepository::save` explicit for every caller in the folder module.
 
-    Persistence Standards: `FoldRepository::save` opens no transaction; it performs no persistence
-    of its own and works on values already loaded.
+    Persistence Standards: `FoldRepository::save` declares no transaction handling; it is a port
+    method whose adapter writes the fold to the local SQLite fold store.
 
     Parameters:
     - `folds` - the folds of type `&[FoldRecord]`, borrowed for the duration of the call;
@@ -118,23 +120,25 @@ pub trait FoldRepository {
 
     /*
     Description: The method `FoldRepository::get` looks up the value. It belongs to the folder
-    module, which folds source files into token-budgeted outlines that an agent can expand back to
+    module, which folds source files into byte-budgeted outlines that an agent can expand back to
     the exact original text. It sits in the domain layer, which holds pure types and rules and
     performs no I/O.
 
-    Algorithm: `FoldRepository::get` reads its inputs, applies the folder rules in a fixed order and
-    returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `FoldRepository::get` is a port method whose adapter reads the local SQLite fold
+    store, so its result depends on that external state as well as on its arguments.
 
-    Persistence Rules: `FoldRepository::get` opens no transaction; it performs no persistence of its
-    own and works on values already loaded. This keeps the behaviour of `FoldRepository::get`
-    explicit for every caller in the folder module. The folder module folds source files into
-    token-budgeted outlines that an agent can expand back to the exact original text.
+    Persistence Rules: `FoldRepository::get` declares no transaction handling; it is a port method
+    whose adapter reads the local SQLite fold store. This keeps the behaviour of
+    `FoldRepository::get` explicit for every caller in the folder module. The folder module folds
+    source files into byte-budgeted outlines that an agent can expand back to the exact original
+    text.
 
     Validation Steps:
     1. Accept the already typed inputs of `FoldRepository::get` as valid by construction.
     2. `FoldRepository::get` applies the same rule on every call, independent of call order
 
-    Side Effects: None. `FoldRepository::get` is pure.
+    Side Effects: `FoldRepository::get` is a port method whose adapter reads the local SQLite fold
+    store.
 
     Persistence Errors:
     - `EngineError` when the input or the underlying resource cannot satisfy the request
@@ -147,18 +151,18 @@ pub trait FoldRepository {
     after a successful call the result satisfies the invariants of its type and the inputs are
     unchanged.
 
-    Performance: `FoldRepository::get` runs in constant time apart from the allocation of the value
-    it returns.
+    Performance: The cost of `FoldRepository::get` is dominated by I/O: it is a port method whose
+    adapter reads the local SQLite fold store.
 
     Thread Safety: `FoldRepository::get` takes `&self` and does not mutate shared state through it,
     so concurrent calls on a shared reference are as safe as the receiver type allows.
 
-    Persistence Impact: `FoldRepository::get` opens no transaction; it performs no persistence of
-    its own and works on values already loaded. This keeps the behaviour of `FoldRepository::get`
-    explicit for every caller in the folder module.
+    Persistence Impact: `FoldRepository::get` declares no transaction handling; it is a port method
+    whose adapter reads the local SQLite fold store. This keeps the behaviour of
+    `FoldRepository::get` explicit for every caller in the folder module.
 
-    Persistence Standards: `FoldRepository::get` opens no transaction; it performs no persistence of
-    its own and works on values already loaded.
+    Persistence Standards: `FoldRepository::get` declares no transaction handling; it is a port
+    method whose adapter reads the local SQLite fold store.
 
     Parameters:
     - `id` - the id of type `&str`, borrowed for the duration of the call; `FoldRepository::get`

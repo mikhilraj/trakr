@@ -27,12 +27,12 @@ orchestrates domain rules and ports into use cases without touching storage dire
 
 Use Case Responsibilities:
 - `EngineParts` keeps the bridge module rules in one place so every caller applies them the same way
-- `EngineParts` stays deterministic for the same inputs so repeated agent requests give the same
-  answer
+- `EngineParts` gives the same answer for the same inputs as long as the files, stores or processes
+  behind it are unchanged
 
-Domain Coordination: `EngineParts` reads its inputs, applies the bridge rules in a fixed order and
-returns the first decisive result, so the outcome depends only on the inputs. This keeps the
-behaviour of `EngineParts` explicit for every caller in the bridge module.
+Domain Coordination: `EngineParts` combines its inputs with the state read through its ports or
+handles, so results depend on that state as well as on the inputs. This keeps the behaviour of
+`EngineParts` explicit for every caller in the bridge module.
 
 Infrastructure Dependencies:
 - `deps_application` - a crate this file imports
@@ -55,8 +55,8 @@ module, which exposes the engine to coding agents through the command-line inter
 MCP server. It sits in the application layer, which orchestrates domain rules and ports into use
 cases without touching storage directly.
 
-Transaction Management: `EngineParts` opens no transaction; it performs no persistence of its own
-and works on values already loaded.
+Transaction Management: `EngineParts` opens no transaction itself; the repositories behind its ports
+own any transaction.
 
 Error Handling: `EngineParts` itself has no failure mode; the operations that use it return `Result`
 values with the engine error codes. This keeps the behaviour of `EngineParts` explicit for every
@@ -64,19 +64,19 @@ caller in the bridge module.
 
 Input Validation: None. `EngineParts` performs no validation of its own.
 
-Output Transformation: `EngineParts` maps between the in-memory domain values and their stored or
-wire form field by field, without losing information on a round trip.
+Output Transformation: `EngineParts` derives its result from its inputs; it does not convert between
+a stored or wire form and domain values.
 
 Thread Safety: `EngineParts` holds plain owned data with no interior mutability, so it is `Send` and
 `Sync` whenever its fields are and can be shared by reference safely.
 
-Testing Support: `EngineParts` needs no live service to test; tests build its inputs in memory and
-compare the result directly. This keeps the behaviour of `EngineParts` explicit for every caller in
-the bridge module.
+Testing Support: `EngineParts` needs no network service; tests drive it against a temporary
+directory or in-memory port implementations. This keeps the behaviour of `EngineParts` explicit for
+every caller in the bridge module.
 
 Usage Context:
 - called by the bridge presentation layer when a request needs engine parts
-- used in tests to exercise engine parts without the full engine
+- not referenced directly by any test
 
 Fields: `EngineParts` has `root` (`String`), `indexer` (`IndexApplicationService`), `repo_map`
 (`RepoMapApplicationService`), `impact` (`ImpactApplicationService`), `folder`
@@ -118,11 +118,12 @@ command-line interface and the stdio MCP server.
 
 Use Case Responsibilities:
 - `Engine` keeps the bridge module rules in one place so every caller applies them the same way
-- `Engine` stays deterministic for the same inputs so repeated agent requests give the same answer
+- `Engine` gives the same answer for the same inputs as long as the files, stores or processes
+  behind it are unchanged
 
-Domain Coordination: `Engine` reads its inputs, applies the bridge rules in a fixed order and
-returns the first decisive result, so the outcome depends only on the inputs. This keeps the
-behaviour of `Engine` explicit for every caller in the bridge module.
+Domain Coordination: `Engine` combines its inputs with the state read through its ports or handles,
+so results depend on that state as well as on the inputs. This keeps the behaviour of `Engine`
+explicit for every caller in the bridge module.
 
 Infrastructure Dependencies:
 - `deps_application` - a crate this file imports
@@ -138,8 +139,8 @@ bridge module, which exposes the engine to coding agents through the command-lin
 stdio MCP server. It sits in the application layer, which orchestrates domain rules and ports into
 use cases without touching storage directly.
 
-Transaction Management: `Engine` opens no transaction; it performs no persistence of its own and
-works on values already loaded.
+Transaction Management: `Engine` opens no transaction itself; the repositories behind its ports own
+any transaction.
 
 Error Handling: `Engine` itself has no failure mode; the operations that use it return `Result`
 values with the engine error codes. This keeps the behaviour of `Engine` explicit for every caller
@@ -147,19 +148,19 @@ in the bridge module.
 
 Input Validation: None. `Engine` performs no validation of its own.
 
-Output Transformation: `Engine` maps between the in-memory domain values and their stored or wire
-form field by field, without losing information on a round trip.
+Output Transformation: `Engine` derives its result from its inputs; it does not convert between a
+stored or wire form and domain values.
 
 Thread Safety: `Engine` holds plain owned data with no interior mutability, so it is `Send` and
 `Sync` whenever its fields are and can be shared by reference safely.
 
-Testing Support: `Engine` needs no live service to test; tests build its inputs in memory and
-compare the result directly. This keeps the behaviour of `Engine` explicit for every caller in the
-bridge module.
+Testing Support: `Engine` needs no network service; tests drive it against a temporary directory or
+in-memory port implementations. This keeps the behaviour of `Engine` explicit for every caller in
+the bridge module.
 
 Usage Context:
 - called by the bridge presentation layer when a request needs engine
-- used in tests to exercise engine without the full engine
+- not referenced directly by any test
 
 Fields: `Engine` has `parts` (`EngineParts`). Each field is set once at construction and read
 through the value afterwards. This keeps the behaviour of `Engine` explicit for every caller in the
@@ -234,7 +235,7 @@ impl Engine {
 
     Usage Context:
     - called by the bridge presentation layer when a request needs new
-    - used in tests to exercise new without the full engine
+    - not referenced directly by any test
 
     Visibility: `Engine::new` is public API of the bridge application crate; changing its signature
     is a breaking change for its callers within the workspace.
@@ -314,7 +315,7 @@ impl Engine {
 
     Usage Context:
     - called by the bridge presentation layer when a request needs root
-    - used in tests to exercise root without the full engine
+    - not referenced directly by any test
 
     Visibility: `Engine::root` is public API of the bridge application crate; changing its signature
     is a breaking change for its callers within the workspace.
@@ -396,7 +397,7 @@ impl Engine {
 
     Usage Context:
     - called by the bridge presentation layer when a request needs tool catalog
-    - used in tests to exercise tool catalog without the full engine
+    - not referenced directly by any test
 
     Visibility: `Engine::tool_catalog` is public API of the bridge application crate; changing its
     signature is a breaking change for its callers within the workspace.
@@ -438,51 +439,59 @@ impl Engine {
     - `args` - the args of type `&Json`, borrowed for the duration of the call
     - `default_max_bytes` - the default max bytes of type `Option<usize>`, taken by value
 
-    Workflow Orchestration: `Engine::call_tool` reads its inputs, applies the bridge rules in a
-    fixed order and returns the first decisive result, so the outcome depends only on the inputs.
-    This keeps the behaviour of `Engine::call_tool` explicit for every caller in the bridge module.
-    The bridge module exposes the engine to coding agents through the command-line interface and the
+    Workflow Orchestration: `Engine::call_tool` runs the requested tool through the services in its
+    parts, which read the workspace, git and the local SQLite stores and may write the stores and
+    the spill file, so its result depends on that external state as well as on its arguments. This
+    keeps the behaviour of `Engine::call_tool` explicit for every caller in the bridge module. The
+    bridge module exposes the engine to coding agents through the command-line interface and the
     stdio MCP server.
 
-    Domain Coordination: `Engine::call_tool` reads its inputs, applies the bridge rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs. This
+    Domain Coordination: `Engine::call_tool` runs the requested tool through the services in its
+    parts, which read the workspace, git and the local SQLite stores and may write the stores and
+    the spill file, so its result depends on that external state as well as on its arguments. This
     keeps the behaviour of `Engine::call_tool` explicit for every caller in the bridge module.
 
     Infrastructure Coordination:
-    - `Engine::call_tool` performs no external operation; it works on values already in memory
+    - `Engine::call_tool` runs the requested tool through the services in its parts, which read the
+      workspace, git and the local SQLite stores and may write the stores and the spill file
 
-    Transaction Management: `Engine::call_tool` opens no transaction; it performs no persistence of
-    its own and works on values already loaded.
+    Transaction Management: `Engine::call_tool` opens no transaction itself; any persistence happens
+    behind the port it calls, which owns its own transaction handling.
 
-    Input Validation: Check `name != TOOL_SPILL_SEARCH && result.to_string().len() > max =>` and
-    take the early branch when it holds.
+    Input Validation: When the caller set `max_bytes` and a tool other than the spill search
+    returned more rendered bytes than that, the result is spilled to the spill store and a page of
+    it is returned instead.
 
     Return Value: `Result<Json, EngineError>`, carrying `Json` on success or `EngineError` when the
     operation is refused. The caller owns the returned value and may keep it after
     `Engine::call_tool` ends. No partially built value is ever returned.
 
-    Side Effects: `Engine::call_tool` performs no I/O, touches no global state and leaves its
-    arguments unchanged, so calling it twice with the same input gives the same result. This keeps
-    the behaviour of `Engine::call_tool` explicit for every caller in the bridge module.
+    Side Effects: `Engine::call_tool` runs the requested tool through the services in its parts,
+    which read the workspace, git and the local SQLite stores and may write the stores and the spill
+    file, so its result also depends on that external state. This keeps the behaviour of
+    `Engine::call_tool` explicit for every caller in the bridge module.
 
     Error Handling: `Engine::call_tool` reports every failure as `EngineError` inside the returned
     `Result` and never panics on bad input; callers match on the error code to decide how to
     recover. Fallible inner calls are propagated with the `?` operator so their original code is
     preserved.
 
-    Performance Characteristics: `Engine::call_tool` runs in constant time apart from the allocation
-    of the value it returns.
+    Performance Characteristics: The cost of `Engine::call_tool` is dominated by I/O: it runs the
+    requested tool through the services in its parts, which read the workspace, git and the local
+    SQLite stores and may write the stores and the spill file.
 
     Thread Safety: `Engine::call_tool` takes `&self` and does not mutate shared state through it, so
     concurrent calls on a shared reference are as safe as the receiver type allows.
 
-    Testing Support: `Engine::call_tool` needs no live service to test; tests build its inputs in
-    memory and compare the result directly. This keeps the behaviour of `Engine::call_tool` explicit
-    for every caller in the bridge module.
+    Testing Support: `Engine::call_tool` needs no network service, but it runs the requested tool
+    through the services in its parts, which read the workspace, git and the local SQLite stores and
+    may write the stores and the spill file, so tests drive it against a temporary directory or
+    in-memory port implementations. This keeps the behaviour of `Engine::call_tool` explicit for
+    every caller in the bridge module.
 
     Usage Context:
     - called by the bridge presentation layer when a request needs call tool
-    - used in tests to exercise call tool without the full engine
+    - not referenced directly by any test
 
     Visibility: `Engine::call_tool` is public API of the bridge application crate; changing its
     signature is a breaking change for its callers within the workspace.
@@ -492,8 +501,9 @@ impl Engine {
     Generics: None. No generic parameters.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
-    Decision Order: `Engine::call_tool` reads its inputs, applies the bridge rules in a fixed order
-    and returns the first decisive result, so the outcome depends only on the inputs. This keeps the
+    Decision Order: `Engine::call_tool` runs the requested tool through the services in its parts,
+    which read the workspace, git and the local SQLite stores and may write the stores and the spill
+    file, so its result depends on that external state as well as on its arguments. This keeps the
     behaviour of `Engine::call_tool` explicit for every caller in the bridge module.
 
     Budget Enforcement: `Engine::call_tool` respects the byte budget passed down from the request
@@ -545,21 +555,23 @@ impl Engine {
     - `name` - the name of type `&str`, borrowed for the duration of the call
     - `args` - the args of type `&Json`, borrowed for the duration of the call
 
-    Workflow Orchestration: `Engine::dispatch` reads its inputs, applies the bridge rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs. This
-    keeps the behaviour of `Engine::dispatch` explicit for every caller in the bridge module. The
-    bridge module exposes the engine to coding agents through the command-line interface and the
-    stdio MCP server.
+    Workflow Orchestration: `Engine::dispatch` calls the service that owns the requested tool, which
+    may read the workspace, run git and read or write the local SQLite stores, so its result depends
+    on that external state as well as on its arguments. This keeps the behaviour of
+    `Engine::dispatch` explicit for every caller in the bridge module. The bridge module exposes the
+    engine to coding agents through the command-line interface and the stdio MCP server.
 
-    Domain Coordination: `Engine::dispatch` reads its inputs, applies the bridge rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs. This
-    keeps the behaviour of `Engine::dispatch` explicit for every caller in the bridge module.
+    Domain Coordination: `Engine::dispatch` calls the service that owns the requested tool, which
+    may read the workspace, run git and read or write the local SQLite stores, so its result depends
+    on that external state as well as on its arguments. This keeps the behaviour of
+    `Engine::dispatch` explicit for every caller in the bridge module.
 
     Infrastructure Coordination:
-    - `Engine::dispatch` performs no external operation; it works on values already in memory
+    - `Engine::dispatch` calls the service that owns the requested tool, which may read the
+      workspace, run git and read or write the local SQLite stores
 
-    Transaction Management: `Engine::dispatch` opens no transaction; it performs no persistence of
-    its own and works on values already loaded.
+    Transaction Management: `Engine::dispatch` opens no transaction itself; any persistence happens
+    behind the port it calls, which owns its own transaction handling.
 
     Input Validation: None. `Engine::dispatch` performs no validation of its own.
 
@@ -567,9 +579,10 @@ impl Engine {
     operation is refused. The caller owns the returned value and may keep it after
     `Engine::dispatch` ends. No partially built value is ever returned.
 
-    Side Effects: `Engine::dispatch` performs no I/O, touches no global state and leaves its
-    arguments unchanged, so calling it twice with the same input gives the same result. This keeps
-    the behaviour of `Engine::dispatch` explicit for every caller in the bridge module.
+    Side Effects: `Engine::dispatch` calls the service that owns the requested tool, which may read
+    the workspace, run git and read or write the local SQLite stores, so its result also depends on
+    that external state. This keeps the behaviour of `Engine::dispatch` explicit for every caller in
+    the bridge module.
 
     Error Handling: `Engine::dispatch` reports every failure as `EngineError` inside the returned
     `Result` and never panics on bad input; callers match on the error code to decide how to
@@ -582,13 +595,14 @@ impl Engine {
     Thread Safety: `Engine::dispatch` takes `&self` and does not mutate shared state through it, so
     concurrent calls on a shared reference are as safe as the receiver type allows.
 
-    Testing Support: `Engine::dispatch` needs no live service to test; tests build its inputs in
-    memory and compare the result directly. This keeps the behaviour of `Engine::dispatch` explicit
-    for every caller in the bridge module.
+    Testing Support: `Engine::dispatch` needs no network service, but it calls the service that owns
+    the requested tool, which may read the workspace, run git and read or write the local SQLite
+    stores, so tests drive it against a temporary directory or in-memory port implementations. This
+    keeps the behaviour of `Engine::dispatch` explicit for every caller in the bridge module.
 
     Usage Context:
     - called by the bridge presentation layer when a request needs dispatch
-    - used in tests to exercise dispatch without the full engine
+    - not referenced directly by any test
 
     Visibility: `Engine::dispatch` is crate-internal API of the bridge application crate; changing
     its signature is a breaking change for its callers within the workspace.
@@ -598,9 +612,10 @@ impl Engine {
     Generics: None. No generic parameters.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
-    Decision Order: `Engine::dispatch` reads its inputs, applies the bridge rules in a fixed order
-    and returns the first decisive result, so the outcome depends only on the inputs. This keeps the
-    behaviour of `Engine::dispatch` explicit for every caller in the bridge module.
+    Decision Order: `Engine::dispatch` calls the service that owns the requested tool, which may
+    read the workspace, run git and read or write the local SQLite stores, so its result depends on
+    that external state as well as on its arguments. This keeps the behaviour of `Engine::dispatch`
+    explicit for every caller in the bridge module.
 
     Budget Enforcement: `Engine::dispatch` respects the byte budget passed down from the request and
     never renders more output than that budget allows. This keeps the behaviour of
@@ -741,21 +756,23 @@ impl Engine {
     - `hosts` - the hosts of type `&[String]`, borrowed for the duration of the call
     - `dry_run` - the dry run of type `bool`, taken by value
 
-    Workflow Orchestration: `Engine::connect` reads its inputs, applies the bridge rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs. This
-    keeps the behaviour of `Engine::connect` explicit for every caller in the bridge module. The
-    bridge module exposes the engine to coding agents through the command-line interface and the
-    stdio MCP server.
+    Workflow Orchestration: `Engine::connect` delegates to the host setup service, which reads and,
+    unless `dry_run` is set, writes agent host config files, so its result depends on that external
+    state as well as on its arguments. This keeps the behaviour of `Engine::connect` explicit for
+    every caller in the bridge module. The bridge module exposes the engine to coding agents through
+    the command-line interface and the stdio MCP server.
 
-    Domain Coordination: `Engine::connect` reads its inputs, applies the bridge rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs. This
-    keeps the behaviour of `Engine::connect` explicit for every caller in the bridge module.
+    Domain Coordination: `Engine::connect` delegates to the host setup service, which reads and,
+    unless `dry_run` is set, writes agent host config files, so its result depends on that external
+    state as well as on its arguments. This keeps the behaviour of `Engine::connect` explicit for
+    every caller in the bridge module.
 
     Infrastructure Coordination:
-    - `Engine::connect` performs no external operation; it works on values already in memory
+    - `Engine::connect` delegates to the host setup service, which reads and, unless `dry_run` is
+      set, writes agent host config files
 
-    Transaction Management: `Engine::connect` opens no transaction; it performs no persistence of
-    its own and works on values already loaded.
+    Transaction Management: `Engine::connect` opens no transaction itself; any persistence happens
+    behind the port it calls, which owns its own transaction handling.
 
     Input Validation: None. `Engine::connect` performs no validation of its own.
 
@@ -763,28 +780,31 @@ impl Engine {
     operation is refused. The caller owns the returned value and may keep it after `Engine::connect`
     ends. No partially built value is ever returned.
 
-    Side Effects: `Engine::connect` performs no I/O, touches no global state and leaves its
-    arguments unchanged, so calling it twice with the same input gives the same result. This keeps
-    the behaviour of `Engine::connect` explicit for every caller in the bridge module.
+    Side Effects: `Engine::connect` delegates to the host setup service, which reads and, unless
+    `dry_run` is set, writes agent host config files, so its result also depends on that external
+    state. This keeps the behaviour of `Engine::connect` explicit for every caller in the bridge
+    module.
 
     Error Handling: `Engine::connect` reports every failure as `EngineError` inside the returned
     `Result` and never panics on bad input; callers match on the error code to decide how to
     recover. Fallible inner calls are propagated with the `?` operator so their original code is
     preserved.
 
-    Performance Characteristics: `Engine::connect` runs in constant time apart from the allocation
-    of the value it returns.
+    Performance Characteristics: The cost of `Engine::connect` is dominated by I/O: it delegates to
+    the host setup service, which reads and, unless `dry_run` is set, writes agent host config
+    files.
 
     Thread Safety: `Engine::connect` takes `&self` and does not mutate shared state through it, so
     concurrent calls on a shared reference are as safe as the receiver type allows.
 
-    Testing Support: `Engine::connect` needs no live service to test; tests build its inputs in
-    memory and compare the result directly. This keeps the behaviour of `Engine::connect` explicit
-    for every caller in the bridge module.
+    Testing Support: `Engine::connect` needs no network service, but it delegates to the host setup
+    service, which reads and, unless `dry_run` is set, writes agent host config files, so tests
+    drive it against a temporary directory or in-memory port implementations. This keeps the
+    behaviour of `Engine::connect` explicit for every caller in the bridge module.
 
     Usage Context:
     - called by the bridge presentation layer when a request needs connect
-    - used in tests to exercise connect without the full engine
+    - not referenced directly by any test
 
     Visibility: `Engine::connect` is public API of the bridge application crate; changing its
     signature is a breaking change for its callers within the workspace.
@@ -794,9 +814,10 @@ impl Engine {
     Generics: None. No generic parameters.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
-    Decision Order: `Engine::connect` reads its inputs, applies the bridge rules in a fixed order
-    and returns the first decisive result, so the outcome depends only on the inputs. This keeps the
-    behaviour of `Engine::connect` explicit for every caller in the bridge module.
+    Decision Order: `Engine::connect` delegates to the host setup service, which reads and, unless
+    `dry_run` is set, writes agent host config files, so its result depends on that external state
+    as well as on its arguments. This keeps the behaviour of `Engine::connect` explicit for every
+    caller in the bridge module.
 
     Budget Enforcement: `Engine::connect` respects the byte budget passed down from the request and
     never renders more output than that budget allows. This keeps the behaviour of `Engine::connect`
@@ -823,21 +844,22 @@ impl Engine {
 
     Parameters: None. `Engine::doctor` takes no arguments besides the `&self` receiver.
 
-    Workflow Orchestration: `Engine::doctor` reads its inputs, applies the bridge rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs. This
-    keeps the behaviour of `Engine::doctor` explicit for every caller in the bridge module. The
-    bridge module exposes the engine to coding agents through the command-line interface and the
-    stdio MCP server.
+    Workflow Orchestration: `Engine::doctor` delegates to the host setup service, which runs the
+    environment diagnostics, so its result depends on that external state as well as on its
+    arguments. This keeps the behaviour of `Engine::doctor` explicit for every caller in the bridge
+    module. The bridge module exposes the engine to coding agents through the command-line interface
+    and the stdio MCP server.
 
-    Domain Coordination: `Engine::doctor` reads its inputs, applies the bridge rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs. This
-    keeps the behaviour of `Engine::doctor` explicit for every caller in the bridge module.
+    Domain Coordination: `Engine::doctor` delegates to the host setup service, which runs the
+    environment diagnostics, so its result depends on that external state as well as on its
+    arguments. This keeps the behaviour of `Engine::doctor` explicit for every caller in the bridge
+    module.
 
     Infrastructure Coordination:
-    - `Engine::doctor` performs no external operation; it works on values already in memory
+    - `Engine::doctor` delegates to the host setup service, which runs the environment diagnostics
 
-    Transaction Management: `Engine::doctor` opens no transaction; it performs no persistence of its
-    own and works on values already loaded.
+    Transaction Management: `Engine::doctor` opens no transaction itself; any persistence happens
+    behind the port it calls, which owns its own transaction handling.
 
     Input Validation: None. `Engine::doctor` performs no validation of its own.
 
@@ -845,27 +867,28 @@ impl Engine {
     after `Engine::doctor` ends. No partially built value is ever returned. This keeps the behaviour
     of `Engine::doctor` explicit for every caller in the bridge module.
 
-    Side Effects: `Engine::doctor` performs no I/O, touches no global state and leaves its arguments
-    unchanged, so calling it twice with the same input gives the same result. This keeps the
-    behaviour of `Engine::doctor` explicit for every caller in the bridge module.
+    Side Effects: `Engine::doctor` delegates to the host setup service, which runs the environment
+    diagnostics, so its result also depends on that external state. This keeps the behaviour of
+    `Engine::doctor` explicit for every caller in the bridge module.
 
     Error Handling: `Engine::doctor` has no failure path that returns an error; inputs that cannot
     be handled fall back to a well-defined default value. This keeps the behaviour of
     `Engine::doctor` explicit for every caller in the bridge module.
 
-    Performance Characteristics: `Engine::doctor` runs in constant time apart from the allocation of
-    the value it returns.
+    Performance Characteristics: The cost of `Engine::doctor` is dominated by I/O: it delegates to
+    the host setup service, which runs the environment diagnostics.
 
     Thread Safety: `Engine::doctor` takes `&self` and does not mutate shared state through it, so
     concurrent calls on a shared reference are as safe as the receiver type allows.
 
-    Testing Support: `Engine::doctor` needs no live service to test; tests build its inputs in
-    memory and compare the result directly. This keeps the behaviour of `Engine::doctor` explicit
-    for every caller in the bridge module.
+    Testing Support: `Engine::doctor` needs no network service, but it delegates to the host setup
+    service, which runs the environment diagnostics, so tests drive it against a temporary directory
+    or in-memory port implementations. This keeps the behaviour of `Engine::doctor` explicit for
+    every caller in the bridge module.
 
     Usage Context:
     - called by the bridge presentation layer when a request needs doctor
-    - used in tests to exercise doctor without the full engine
+    - not referenced directly by any test
 
     Visibility: `Engine::doctor` is public API of the bridge application crate; changing its
     signature is a breaking change for its callers within the workspace.
@@ -875,9 +898,9 @@ impl Engine {
     Generics: None. No generic parameters.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
-    Decision Order: `Engine::doctor` reads its inputs, applies the bridge rules in a fixed order and
-    returns the first decisive result, so the outcome depends only on the inputs. This keeps the
-    behaviour of `Engine::doctor` explicit for every caller in the bridge module.
+    Decision Order: `Engine::doctor` delegates to the host setup service, which runs the environment
+    diagnostics, so its result depends on that external state as well as on its arguments. This
+    keeps the behaviour of `Engine::doctor` explicit for every caller in the bridge module.
 
     Budget Enforcement: `Engine::doctor` respects the byte budget passed down from the request and
     never renders more output than that budget allows. This keeps the behaviour of `Engine::doctor`
@@ -917,9 +940,9 @@ the stdio MCP server.
 Parameters:
 - `result` - the result of type `&Json`, borrowed for the duration of the call
 
-Transformation Logic: `spill_text` maps between the in-memory domain values and their stored or wire
-form field by field, without losing information on a round trip. This keeps the behaviour of
-`spill_text` explicit for every caller in the bridge module.
+Transformation Logic: `spill_text` derives its result from its inputs; it does not convert between a
+stored or wire form and domain values. This keeps the behaviour of `spill_text` explicit for every
+caller in the bridge module.
 
 Return Value: `(String, Json)`, owned by the caller. The caller owns the returned value and may keep
 it after `spill_text` ends. No partially built value is ever returned.
@@ -935,7 +958,7 @@ is safe to call from several threads at once with independent arguments.
 
 Usage Context:
 - called by the bridge presentation layer when a request needs spill text
-- used in tests to exercise spill text without the full engine
+- not referenced directly by any test
 
 Panics: None. `spill_text` does not panic.
 

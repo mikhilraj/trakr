@@ -65,9 +65,9 @@ ports against SQLite, the filesystem, tree-sitter and git.
 Parameters:
 - `err` - the err of type `rusqlite::Error`, taken by value
 
-Transformation Logic: `sqlite_error` maps between the in-memory domain values and their stored or
-wire form field by field, without losing information on a round trip. This keeps the behaviour of
-`sqlite_error` explicit for every caller in the indexer module.
+Transformation Logic: `sqlite_error` derives its result from its inputs; it does not convert between
+a stored or wire form and domain values. This keeps the behaviour of `sqlite_error` explicit for
+every caller in the indexer module.
 
 Return Value: `EngineError`, owned by the caller. The caller owns the returned value and may keep it
 after `sqlite_error` ends. No partially built value is ever returned.
@@ -76,14 +76,14 @@ Error Handling: `sqlite_error` has no failure path that returns an error; inputs
 handled fall back to a well-defined default value. This keeps the behaviour of `sqlite_error`
 explicit for every caller in the indexer module.
 
-Side Effects: `sqlite_error` reads or writes rows in the local SQLite index.
+Side Effects: None. `sqlite_error` is a pure error formatter that converts a rusqlite error into an `EngineError`.
 
 Thread Safety: `sqlite_error` is a free function that keeps no global or static mutable state, so it
 is safe to call from several threads at once with independent arguments.
 
 Usage Context:
 - called by the indexer application services when a request needs sqlite error
-- used in tests to exercise sqlite error without the full engine
+- not referenced directly by any test
 
 Panics: None. `sqlite_error` does not panic.
 
@@ -113,9 +113,9 @@ git.
 Parameters:
 - `root` - the root of type `&Path`, borrowed for the duration of the call
 
-Transformation Logic: `open_index_db` maps between the in-memory domain values and their stored or
-wire form field by field, without losing information on a round trip. This keeps the behaviour of
-`open_index_db` explicit for every caller in the indexer module.
+Transformation Logic: `open_index_db` derives its result from its inputs and the external state it
+reads; it does not convert between a stored or wire form and domain values. This keeps the behaviour
+of `open_index_db` explicit for every caller in the indexer module.
 
 Return Value: `Result<Connection, EngineError>`, carrying `Connection` on success or `EngineError`
 when the operation is refused. The caller owns the returned value and may keep it after
@@ -132,7 +132,7 @@ it is safe to call from several threads at once with independent arguments.
 
 Usage Context:
 - called by the indexer application services when a request needs open index db
-- used in tests to exercise open index db without the full engine
+- not referenced directly by any test
 
 Panics: None. `open_index_db` does not panic.
 
@@ -202,9 +202,9 @@ git.
 Parameters:
 - `name` - the name of type `&str`, borrowed for the duration of the call
 
-Transformation Logic: `identifier_words` maps between the in-memory domain values and their stored
-or wire form field by field, without losing information on a round trip. This keeps the behaviour of
-`identifier_words` explicit for every caller in the indexer module.
+Transformation Logic: `identifier_words` derives its result from its inputs; it does not convert
+between a stored or wire form and domain values. This keeps the behaviour of `identifier_words`
+explicit for every caller in the indexer module.
 
 Return Value: `String`, owned by the caller. The caller owns the returned value and may keep it
 after `identifier_words` ends. No partially built value is ever returned.
@@ -213,13 +213,14 @@ Error Handling: `identifier_words` has no failure path that returns an error; in
 handled fall back to a well-defined default value. This keeps the behaviour of `identifier_words`
 explicit for every caller in the indexer module.
 
-Side Effects: None. `identifier_words` is pure.
+Side Effects: None beyond building its return value; `identifier_words` reads and writes nothing
+outside memory.
 
 Thread Safety: `identifier_words` is a free function that keeps no global or static mutable state,
 so it is safe to call from several threads at once with independent arguments.
 
 Usage Context:
-- called by the indexer application services when a request needs identifier words
+- called by the adapter code in this file when it needs identifier words
 - used in tests to exercise identifier words without the full engine
 
 Panics: None. `identifier_words` does not panic.
@@ -267,9 +268,9 @@ tree-sitter and records their symbols and references in the local index.
 Parameters:
 - `query` - the query of type `&str`, borrowed for the duration of the call
 
-Transformation Logic: `fts_query` maps between the in-memory domain values and their stored or wire
-form field by field, without losing information on a round trip. This keeps the behaviour of
-`fts_query` explicit for every caller in the indexer module.
+Transformation Logic: `fts_query` derives its result from its inputs; it does not convert between a
+stored or wire form and domain values. This keeps the behaviour of `fts_query` explicit for every
+caller in the indexer module.
 
 Return Value: `Option<String>`, which is `None` when there is nothing to return. The caller owns the
 returned value and may keep it after `fts_query` ends.
@@ -278,7 +279,8 @@ Error Handling: `fts_query` has no failure path that returns an error; inputs th
 fall back to a well-defined default value. This keeps the behaviour of `fts_query` explicit for
 every caller in the indexer module.
 
-Side Effects: None. `fts_query` is pure.
+Side Effects: None beyond building its return value; `fts_query` reads and writes nothing outside
+memory.
 
 Thread Safety: `fts_query` is a free function that keeps no global or static mutable state, so it is
 safe to call from several threads at once with independent arguments.
@@ -374,14 +376,14 @@ impl SqliteIndexRepository {
     sits in the infrastructure layer, which implements domain ports against SQLite, the filesystem,
     tree-sitter and git.
 
-    Algorithm: `SqliteIndexRepository::open` reads its inputs, applies the indexer rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `SqliteIndexRepository::open` creates the cache directory and opens or creates the
+    local SQLite database, so its result depends on that external state as well as on its arguments.
 
     Database Operations:
     - `SqliteIndexRepository::open` reads or writes rows in the local SQLite index
 
-    Data Mapping: `SqliteIndexRepository::open` maps between the in-memory domain values and their
-    stored or wire form field by field, without losing information on a round trip.
+    Data Mapping: `SqliteIndexRepository::open` derives its result from its inputs and the external
+    state it reads; it does not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `SqliteIndexRepository::open` performs no runtime validation; typed inputs carry every
@@ -445,15 +447,15 @@ impl SqliteIndexRepository {
     infrastructure layer, which implements domain ports against SQLite, the filesystem, tree-sitter
     and git.
 
-    Algorithm: `SqliteIndexRepository::remove_file` reads its inputs, applies the indexer rules in a
-    fixed order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `SqliteIndexRepository::remove_file` writes rows to the local SQLite database, so its
+    result depends on that external state as well as on its arguments.
 
     Database Operations:
     - `SqliteIndexRepository::remove_file` reads or writes rows in the local SQLite index
     - `SqliteIndexRepository::remove_file` touches the filesystem under the workspace or cache root
 
-    Data Mapping: `SqliteIndexRepository::remove_file` maps between the in-memory domain values and
-    their stored or wire form field by field, without losing information on a round trip.
+    Data Mapping: `SqliteIndexRepository::remove_file` derives its result from its inputs and the
+    external state it reads; it does not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `SqliteIndexRepository::remove_file` performs no runtime validation; typed inputs carry every
@@ -464,10 +466,10 @@ impl SqliteIndexRepository {
     - touches the filesystem under the workspace or cache root
 
     Technical Errors:
-    - `the crate error type` propagated from a fallible call inside the body with the `?` operator
+    - `rusqlite::Error` propagated from a fallible call inside the body with the `?` operator
 
     Domain Errors:
-    - `the crate error type` propagated from a fallible call inside the body with the `?` operator
+    - `rusqlite::Error` propagated from a fallible call inside the body with the `?` operator
 
     Pre/Post Conditions: Before the call the inputs of `SqliteIndexRepository::remove_file` are
     well-typed values; after a successful call the result satisfies the invariants of its type and
@@ -491,7 +493,7 @@ impl SqliteIndexRepository {
     - `conn` - the conn of type `&Connection`, borrowed for the duration of the call
     - `path` - the path of type `&str`, borrowed for the duration of the call
 
-    Returns: `rusqlite::Result<()>`, carrying `()` on success or `the crate error type` when the
+    Returns: `rusqlite::Result<()>`, carrying `()` on success or `rusqlite::Error` when the
     operation is refused.
 
     Generics: None. No generic parameters.
@@ -523,8 +525,9 @@ impl SqliteIndexRepository {
     infrastructure layer, which implements domain ports against SQLite, the filesystem, tree-sitter
     and git.
 
-    Algorithm: `SqliteIndexRepository::upsert_file` reads its inputs, applies the indexer rules in a
-    fixed order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `SqliteIndexRepository::upsert_file` writes rows to the local SQLite database and
+    reads the system clock, so its result depends on that external state as well as on its
+    arguments.
 
     Database Operations:
     - `SqliteIndexRepository::upsert_file` reads or writes rows in the local SQLite index
@@ -542,10 +545,10 @@ impl SqliteIndexRepository {
     - touches the filesystem under the workspace or cache root
 
     Technical Errors:
-    - `the crate error type` propagated from a fallible call inside the body with the `?` operator
+    - `rusqlite::Error` propagated from a fallible call inside the body with the `?` operator
 
     Domain Errors:
-    - `the crate error type` propagated from a fallible call inside the body with the `?` operator
+    - `rusqlite::Error` propagated from a fallible call inside the body with the `?` operator
 
     Pre/Post Conditions: Before the call the inputs of `SqliteIndexRepository::upsert_file` are
     well-typed values; after a successful call the result satisfies the invariants of its type and
@@ -571,7 +574,7 @@ impl SqliteIndexRepository {
     - `extract` - the extract of type `&indexer_domain::FileExtract`, borrowed for the duration of
       the call
 
-    Returns: `rusqlite::Result<()>`, carrying `()` on success or `the crate error type` when the
+    Returns: `rusqlite::Result<()>`, carrying `()` on success or `rusqlite::Error` when the
     operation is refused.
 
     Generics: None. No generic parameters.
@@ -663,8 +666,8 @@ impl IndexRepository for SqliteIndexRepository {
     and records their symbols and references in the local index. It sits in the infrastructure
     layer, which implements domain ports against SQLite, the filesystem, tree-sitter and git.
 
-    Algorithm: `SqliteIndexRepository::file_hashes` reads its inputs, applies the indexer rules in a
-    fixed order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `SqliteIndexRepository::file_hashes` reads rows from the local SQLite database, so
+    its result depends on that external state as well as on its arguments.
 
     Database Operations:
     - `SqliteIndexRepository::file_hashes` reads or writes rows in the local SQLite index
@@ -745,8 +748,8 @@ impl IndexRepository for SqliteIndexRepository {
     records their symbols and references in the local index. It sits in the infrastructure layer,
     which implements domain ports against SQLite, the filesystem, tree-sitter and git.
 
-    Algorithm: `SqliteIndexRepository::apply` reads its inputs, applies the indexer rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `SqliteIndexRepository::apply` writes rows to the local SQLite database inside one
+    transaction, so its result depends on that external state as well as on its arguments.
 
     Database Operations:
     - `SqliteIndexRepository::apply` reads or writes rows in the local SQLite index
@@ -824,8 +827,8 @@ impl IndexRepository for SqliteIndexRepository {
     records their symbols and references in the local index. It sits in the infrastructure layer,
     which implements domain ports against SQLite, the filesystem, tree-sitter and git.
 
-    Algorithm: `SqliteIndexRepository::search` reads its inputs, applies the indexer rules in a
-    fixed order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `SqliteIndexRepository::search` reads rows from the local SQLite database, so its
+    result depends on that external state as well as on its arguments.
 
     Database Operations:
     - `SqliteIndexRepository::search` reads or writes rows in the local SQLite index
@@ -963,14 +966,14 @@ impl IndexRepository for SqliteIndexRepository {
     records their symbols and references in the local index. It sits in the infrastructure layer,
     which implements domain ports against SQLite, the filesystem, tree-sitter and git.
 
-    Algorithm: `SqliteIndexRepository::stats` reads its inputs, applies the indexer rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `SqliteIndexRepository::stats` reads rows from the local SQLite database, so its
+    result depends on that external state as well as on its arguments.
 
     Database Operations:
     - `SqliteIndexRepository::stats` reads or writes rows in the local SQLite index
 
-    Data Mapping: `SqliteIndexRepository::stats` maps between the in-memory domain values and their
-    stored or wire form field by field, without losing information on a round trip.
+    Data Mapping: `SqliteIndexRepository::stats` derives its result from its inputs and the external
+    state it reads; it does not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - Check `let Some(language) = Language::parse(&language)` and take the early branch when it
@@ -1053,48 +1056,48 @@ impl IndexRepository for SqliteIndexRepository {
 }
 
 /*
-Purpose: The `tests` module holds `identifier_words_split_case_and_digits`. It belongs to the
-indexer module, which walks the workspace, parses supported source files with tree-sitter and
-records their symbols and references in the local index. It sits in the infrastructure layer, which
-implements domain ports against SQLite, the filesystem, tree-sitter and git. It exports
-`identifier_words_split_case_and_digits`. This keeps the behaviour of `tests` explicit for every
-caller in the indexer module.
+Purpose: The `tests` module holds the unit tests of `sqlite_index_repository.rs`:
+`identifier_words_split_case_and_digits`. It is compiled only under `cfg(test)`, so it is not part
+of the built library, and it reaches the private items of the file through `use super::*`. Following
+the [test_code] rule, the test functions inside it carry no item comments; their names say what they
+check. The tests build every value they need in memory, call the items under test directly and
+compare the results with assertions, so a failure points at the exact item and input that broke.
 
-Database Technology: `tests` has the database technology expected of the indexer infrastructure
-layer and adds no special behaviour of its own.
+Database Technology: Not applicable: `tests` only holds `#[test]` functions that `cargo test` runs;
+it is excluded from release builds and defines no database technology of its own; the items it
+exercises document theirs on their own declarations in this file.
 
 Implements:
-- `identifier_words_split_case_and_digits` - the identifier words split case and digits item
+- `identifier_words_split_case_and_digits` - a unit test of `sqlite_index_repository.rs`
 
-Data Mapping: `tests` maps between the in-memory domain values and their stored or wire form field
-by field, without losing information on a round trip.
+Data Mapping: Not applicable: `tests` only holds `#[test]` functions that `cargo test` runs; it is
+excluded from release builds and defines no data mapping of its own; the items it exercises document
+theirs on their own declarations in this file.
 
 Contents:
-- `identifier_words_split_case_and_digits` - the identifier words split case and digits item
+- `identifier_words_split_case_and_digits` - a unit test of `sqlite_index_repository.rs`
 
-Performance Considerations: `tests` runs in time linear in the size of its input collections and
-allocates only the values it returns.
+Performance Considerations: The tests in `tests` work on small values built in memory and finish in
+milliseconds; they are compiled and run only under `cargo test`, so they add nothing to the size or
+the speed of release builds.
 
-Error Handling: `tests` itself has no failure mode; the operations that use it return `Result`
-values with the engine error codes.
+Error Handling: Each test in `tests` fails by panicking through an assertion or an `unwrap`, which
+the test harness catches and reports with the test name; nothing in the module returns an error
+value to any caller outside the harness.
 
-Transaction Management: `tests` opens no transaction; it performs no persistence of its own and
-works on values already loaded.
+Transaction Management: Not applicable: `tests` only holds `#[test]` functions that `cargo test`
+runs; it is excluded from release builds and defines no transaction management of its own; the items
+it exercises document theirs on their own declarations in this file.
 
-Thread Safety: The module declares items only and owns no global state, so importing it from several
-threads is safe; each item states its own sharing rules.
+Thread Safety: The test harness may run the tests in `tests` on several threads at once; each test
+builds its own values, keeps them on its own stack and shares no mutable state with the other tests,
+so the order in which they run never matters.
 
 Dependencies:
-- `indexer_domain` - a crate this file imports
-- `rusqlite` - a crate this file imports
-- `shared_api_domain` - a crate this file imports
-- `identifier_words_split_case_and_digits` - the identifier words split case and digits item
+- `super::*` - the items of the enclosing file that the tests exercise
 
 Related Modules:
-- `indexer_domain` - a crate this file imports
-- `rusqlite` - a crate this file imports
-- `shared_api_domain` - a crate this file imports
-- `identifier_words_split_case_and_digits` - the identifier words split case and digits item
+- `super::*` - the items of the enclosing file that the tests exercise
 
 Created_on: 19th-Dec-2026
 Created_by: Rusty
@@ -1109,55 +1112,6 @@ Related_tickets: N/A
 mod tests {
     use super::*;
 
-    /*
-    Purpose: Test `identifier_words_split_case_and_digits` checks that identifier words split case
-    and digits. It belongs to the indexer module, which walks the workspace, parses supported source
-    files with tree-sitter and records their symbols and references in the local index. It sits in
-    the infrastructure layer, which implements domain ports against SQLite, the filesystem,
-    tree-sitter and git.
-
-    Parameters: None. `identifier_words_split_case_and_digits` takes no arguments.
-
-    Transformation Logic: `identifier_words_split_case_and_digits` maps between the in-memory domain
-    values and their stored or wire form field by field, without losing information on a round trip.
-    This keeps the behaviour of `identifier_words_split_case_and_digits` explicit for every caller
-    in the indexer module.
-
-    Return Value: None. `identifier_words_split_case_and_digits` returns unit and reports its
-    outcome through its side effects.
-
-    Error Handling: `identifier_words_split_case_and_digits` has no failure path that returns an
-    error; inputs that cannot be handled fall back to a well-defined default value. This keeps the
-    behaviour of `identifier_words_split_case_and_digits` explicit for every caller in the indexer
-    module.
-
-    Side Effects: None. `identifier_words_split_case_and_digits` is pure.
-
-    Thread Safety: `identifier_words_split_case_and_digits` is a free function that keeps no global
-    or static mutable state, so it is safe to call from several threads at once with independent
-    arguments.
-
-    Usage Context:
-    - called by the indexer application services when a request needs identifier words split case
-      and digits
-    - used in tests to exercise identifier words split case and digits without the full engine
-
-    Panics: `identifier_words_split_case_and_digits` calls an assertion macro only on values whose
-    presence an earlier step already guarantees, so the panic marks a broken internal invariant
-    rather than bad input.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn identifier_words_split_case_and_digits() {
         assert_eq!(identifier_words("parseFileHTTP_v2"), "parse file http v 2");

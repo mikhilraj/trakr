@@ -7,11 +7,11 @@ use shared_api_domain::EngineError;
 
 /*
 Description: Reads repository files with the same path validation as the source walk. It belongs to
-the folder module, which folds source files into token-budgeted outlines that an agent can expand
+the folder module, which folds source files into byte-budgeted outlines that an agent can expand
 back to the exact original text. It sits in the infrastructure layer, which implements domain ports
 against SQLite, the filesystem, tree-sitter and git. This keeps the behaviour of
 `FsWorkspaceAdapter` explicit for every caller in the folder module. The folder module folds source
-files into token-budgeted outlines that an agent can expand back to the exact original text.
+files into byte-budgeted outlines that an agent can expand back to the exact original text.
 
 Implements: `WorkspaceFiles` - implemented in this file for `FsWorkspaceAdapter`.
 
@@ -21,8 +21,8 @@ no inline literals, and depends only on the layers below its own.
 Integration Approach: `FsWorkspaceAdapter` has the integration approach expected of the folder
 infrastructure layer and adds no special behaviour of its own.
 
-Performance Considerations: `FsWorkspaceAdapter` runs in constant time apart from the allocation of
-the value it returns.
+Performance Considerations: Building or reading a `FsWorkspaceAdapter` value costs no more than its
+fields; the cost of each method is stated on that method.
 
 Error Handling: `FsWorkspaceAdapter` itself has no failure mode; the operations that use it return
 `Result` values with the engine error codes.
@@ -52,7 +52,7 @@ pub struct FsWorkspaceAdapter {
 impl FsWorkspaceAdapter {
     /*
     Description: The method `FsWorkspaceAdapter::new` constructs a new value. It belongs to the
-    folder module, which folds source files into token-budgeted outlines that an agent can expand
+    folder module, which folds source files into byte-budgeted outlines that an agent can expand
     back to the exact original text. It sits in the infrastructure layer, which implements domain
     ports against SQLite, the filesystem, tree-sitter and git.
 
@@ -60,16 +60,16 @@ impl FsWorkspaceAdapter {
     and returns the first decisive result, so the outcome depends only on the inputs.
 
     External Operations:
-    - `FsWorkspaceAdapter::new` performs no external operation; it works on values already in memory
+    - `FsWorkspaceAdapter::new` reads and writes nothing outside memory; it works on its arguments
 
-    Data Serialization: `FsWorkspaceAdapter::new` maps between the in-memory domain values and their
-    stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `FsWorkspaceAdapter::new` derives its result from its inputs; it does not
+    convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `FsWorkspaceAdapter::new` performs no runtime validation; typed inputs carry every invariant
 
     Side Effects:
-    - `FsWorkspaceAdapter::new` performs no I/O and changes no shared state
+    - `FsWorkspaceAdapter::new` reads and writes nothing outside memory
 
     Technical Errors:
     - `FsWorkspaceAdapter::new` raises no technical error of its own; it never returns `Result`
@@ -97,7 +97,8 @@ impl FsWorkspaceAdapter {
 
     Returns: `FsWorkspaceAdapter`, owned by the caller.
 
-    Generics: None. No generic parameters.
+    Generics: `root` is `impl Into<PathBuf>`, so each call is monomorphised for the concrete
+    argument type.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
     Created_on: 19th-Dec-2026
@@ -119,25 +120,24 @@ impl FsWorkspaceAdapter {
 impl WorkspaceFiles for FsWorkspaceAdapter {
     /*
     Description: The method `FsWorkspaceAdapter::read` looks up the value. It belongs to the folder
-    module, which folds source files into token-budgeted outlines that an agent can expand back to
+    module, which folds source files into byte-budgeted outlines that an agent can expand back to
     the exact original text. It sits in the infrastructure layer, which implements domain ports
     against SQLite, the filesystem, tree-sitter and git.
 
-    Algorithm: `FsWorkspaceAdapter::read` reads its inputs, applies the folder rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `FsWorkspaceAdapter::read` reads a file under the repository root, so its result
+    depends on that external state as well as on its arguments.
 
     External Operations:
-    - `FsWorkspaceAdapter::read` performs no external operation; it works on values already in
-      memory
+    - `FsWorkspaceAdapter::read` reads a file under the repository root
 
-    Data Serialization: `FsWorkspaceAdapter::read` maps between the in-memory domain values and
-    their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `FsWorkspaceAdapter::read` derives its result from its inputs and the
+    external state it reads; it does not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `FsWorkspaceAdapter::read` performs no runtime validation; typed inputs carry every invariant
 
     Side Effects:
-    - `FsWorkspaceAdapter::read` performs no I/O and changes no shared state
+    - `FsWorkspaceAdapter::read` reads a file under the repository root
 
     Technical Errors:
     - `EngineError` when the input or the underlying resource cannot satisfy the request
@@ -149,8 +149,8 @@ impl WorkspaceFiles for FsWorkspaceAdapter {
     values; after a successful call the result satisfies the invariants of its type and the inputs
     are unchanged.
 
-    Performance: `FsWorkspaceAdapter::read` runs in constant time apart from the allocation of the
-    value it returns.
+    Performance: The cost of `FsWorkspaceAdapter::read` is dominated by I/O: it reads a file under
+    the repository root.
 
     Thread Safety: `FsWorkspaceAdapter::read` takes `&self` and does not mutate shared state through
     it, so concurrent calls on a shared reference are as safe as the receiver type allows.

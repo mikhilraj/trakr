@@ -5,8 +5,8 @@
 Module Title: Folder Domain Interfaces
 
 Module Description: The `interfaces` module declares `repositories`, `services`. It belongs to the
-folder module, which folds source files into token-budgeted outlines that an agent can expand back
-to the exact original text.
+folder module, which folds source files into byte-budgeted outlines that an agent can expand back to
+the exact original text.
 
 Domain Responsibility:
 - `interfaces` gathers the interfaces items of the folder domain crate under one path
@@ -48,8 +48,8 @@ pub mod interfaces;
 Module Title: Folder Domain Models
 
 Module Description: The `models` module declares `aggregates`, `entities`, `value_objects`. It
-belongs to the folder module, which folds source files into token-budgeted outlines that an agent
-can expand back to the exact original text.
+belongs to the folder module, which folds source files into byte-budgeted outlines that an agent can
+expand back to the exact original text.
 
 Domain Responsibility:
 - `models` gathers the models items of the folder domain crate under one path

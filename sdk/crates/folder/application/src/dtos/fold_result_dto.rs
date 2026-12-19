@@ -3,7 +3,7 @@ use shared_api_domain::Json;
 
 /*
 Purpose: The function `fold_outcome_json` fold outcome json. It belongs to the folder module, which
-folds source files into token-budgeted outlines that an agent can expand back to the exact original
+folds source files into byte-budgeted outlines that an agent can expand back to the exact original
 text. It sits in the application layer, which orchestrates domain rules and ports into use cases
 without touching storage directly.
 
@@ -27,8 +27,8 @@ Thread Safety: `fold_outcome_json` is a free function that keeps no global or st
 so it is safe to call from several threads at once with independent arguments.
 
 Usage Context:
-- called by the folder presentation layer when a request needs fold outcome json
-- used in tests to exercise fold outcome json without the full engine
+- called by the bridge `Engine` when a request needs fold outcome json
+- not referenced directly by any test
 
 Panics: None. `fold_outcome_json` does not panic.
 
@@ -71,10 +71,10 @@ pub fn fold_outcome_json(outcome: &FoldOutcome) -> Json {
 
 /*
 Purpose: One restored region. It belongs to the folder module, which folds source files into
-token-budgeted outlines that an agent can expand back to the exact original text. It sits in the
+byte-budgeted outlines that an agent can expand back to the exact original text. It sits in the
 application layer, which orchestrates domain rules and ports into use cases without touching storage
 directly. This keeps the behaviour of `ExpandedRegion` explicit for every caller in the folder
-module. The folder module folds source files into token-budgeted outlines that an agent can expand
+module. The folder module folds source files into byte-budgeted outlines that an agent can expand
 back to the exact original text. The surrounding crate sits in the application layer, which
 orchestrates domain rules and ports into use cases without touching storage directly.
 
@@ -94,8 +94,8 @@ wire form field by field, without losing information on a round trip.
 Validation Rules: None. `ExpandedRegion` performs no validation of its own.
 
 Usage Context:
-- called by the folder presentation layer when a request needs expanded region
-- used in tests to exercise expanded region without the full engine
+- called by the bridge `Engine` when a request needs expanded region
+- not referenced directly by any test
 
 API Stability: `ExpandedRegion` is public API of the folder application crate; changing its
 signature is a breaking change for its callers within the workspace.
@@ -126,15 +126,15 @@ pub struct ExpandedRegion {
 
 /*
 Purpose: `ExpandResult` is the expand result type of the folder application layer. It belongs to the
-folder module, which folds source files into token-budgeted outlines that an agent can expand back
-to the exact original text. It sits in the application layer, which orchestrates domain rules and
-ports into use cases without touching storage directly. This keeps the behaviour of `ExpandResult`
+folder module, which folds source files into byte-budgeted outlines that an agent can expand back to
+the exact original text. It sits in the application layer, which orchestrates domain rules and ports
+into use cases without touching storage directly. This keeps the behaviour of `ExpandResult`
 explicit for every caller in the folder module. The folder module folds source files into
-token-budgeted outlines that an agent can expand back to the exact original text.
+byte-budgeted outlines that an agent can expand back to the exact original text.
 
 Fields Overview: `text` - the text, stored as `Option<String>`. `regions` - the regions, stored as
 `Vec<ExpandedRegion>`. This keeps the behaviour of `ExpandResult` explicit for every caller in the
-folder module. The folder module folds source files into token-budgeted outlines that an agent can
+folder module. The folder module folds source files into byte-budgeted outlines that an agent can
 expand back to the exact original text.
 
 Domain Model Differences:
@@ -149,8 +149,8 @@ wire form field by field, without losing information on a round trip.
 Validation Rules: None. `ExpandResult` performs no validation of its own.
 
 Usage Context:
-- called by the folder presentation layer when a request needs expand result
-- used in tests to exercise expand result without the full engine
+- called by the bridge `Engine` when a request needs expand result
+- not referenced directly by any test
 
 API Stability: `ExpandResult` is public API of the folder application crate; changing its signature
 is a breaking change for its callers within the workspace.
@@ -180,7 +180,7 @@ pub struct ExpandResult {
 impl ExpandResult {
     /*
     Purpose: The method `ExpandResult::to_json` converts the value json. It belongs to the folder
-    module, which folds source files into token-budgeted outlines that an agent can expand back to
+    module, which folds source files into byte-budgeted outlines that an agent can expand back to
     the exact original text. It sits in the application layer, which orchestrates domain rules and
     ports into use cases without touching storage directly.
 
@@ -203,8 +203,8 @@ impl ExpandResult {
     in memory and compare the result directly.
 
     Usage Context:
-    - called by the folder presentation layer when a request needs to json
-    - used in tests to exercise to json without the full engine
+    - called by the bridge `Engine` when a request needs to json
+    - not referenced directly by any test
 
     Visibility: `ExpandResult::to_json` is public API of the folder application crate; changing its
     signature is a breaking change for its callers within the workspace.

@@ -20,14 +20,14 @@ Contents:
 - `FsProjectFilesAdapter` - the fs project files adapter item
 - `new` - the new item
 
-Performance Considerations: `fs_project_files_adapter` runs in constant time apart from the
-allocation of the value it returns.
+Performance Considerations: The cost of each item in `fs_project_files_adapter` is stated on that
+item.
 
 Error Handling: `fs_project_files_adapter` itself has no failure mode; the operations that use it
 return `Result` values with the engine error codes.
 
-Serialization Strategy: `fs_project_files_adapter` maps between the in-memory domain values and
-their stored or wire form field by field, without losing information on a round trip.
+Serialization Strategy: `fs_project_files_adapter` derives its result from its inputs; it does not
+convert between a stored or wire form and domain values.
 
 Authentication & Security: `fs_project_files_adapter` works on local workspace data only, sends
 nothing over the network and stores no secrets.
@@ -83,14 +83,14 @@ Contents:
 - `LocalDependencySourcesAdapter` - the local dependency sources adapter item
 - `new` - the new item
 
-Performance Considerations: `local_dependency_sources_adapter` runs in constant time apart from the
-allocation of the value it returns.
+Performance Considerations: The cost of each item in `local_dependency_sources_adapter` is stated on
+that item.
 
 Error Handling: `local_dependency_sources_adapter` itself has no failure mode; the operations that
 use it return `Result` values with the engine error codes.
 
-Serialization Strategy: `local_dependency_sources_adapter` maps between the in-memory domain values
-and their stored or wire form field by field, without losing information on a round trip.
+Serialization Strategy: `local_dependency_sources_adapter` derives its result from its inputs; it
+does not convert between a stored or wire form and domain values.
 
 Authentication & Security: `local_dependency_sources_adapter` works on local workspace data only,
 sends nothing over the network and stores no secrets.
@@ -145,14 +145,14 @@ Contents:
 - `TreeSitterApiExtractorAdapter` - the tree sitter api extractor adapter item
 - `new` - the new item
 
-Performance Considerations: `tree_sitter_api_extractor_adapter` runs in constant time apart from the
-allocation of the value it returns.
+Performance Considerations: The cost of each item in `tree_sitter_api_extractor_adapter` is stated
+on that item.
 
 Error Handling: `tree_sitter_api_extractor_adapter` itself has no failure mode; the operations that
 use it return `Result` values with the engine error codes.
 
-Serialization Strategy: `tree_sitter_api_extractor_adapter` maps between the in-memory domain values
-and their stored or wire form field by field, without losing information on a round trip.
+Serialization Strategy: `tree_sitter_api_extractor_adapter` derives its result from its inputs; it
+does not convert between a stored or wire form and domain values.
 
 Authentication & Security: `tree_sitter_api_extractor_adapter` works on local workspace data only,
 sends nothing over the network and stores no secrets.

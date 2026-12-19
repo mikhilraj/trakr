@@ -18,12 +18,12 @@ network access.
 Use Case Responsibilities:
 - `DepsDocsApplicationService` keeps the deps module rules in one place so every caller applies them
   the same way
-- `DepsDocsApplicationService` stays deterministic for the same inputs so repeated agent requests
-  give the same answer
+- `DepsDocsApplicationService` gives the same answer for the same inputs as long as the files,
+  stores or processes behind it are unchanged
 
-Domain Coordination: `DepsDocsApplicationService` reads its inputs, applies the deps rules in a
-fixed order and returns the first decisive result, so the outcome depends only on the inputs. This
-keeps the behaviour of `DepsDocsApplicationService` explicit for every caller in the deps module.
+Domain Coordination: `DepsDocsApplicationService` combines its inputs with the state read through
+its ports or handles, so results depend on that state as well as on the inputs. This keeps the
+behaviour of `DepsDocsApplicationService` explicit for every caller in the deps module.
 
 Infrastructure Dependencies:
 - `deps_domain` - a crate this file imports
@@ -37,8 +37,8 @@ belongs to the deps module, which resolves lockfile-exact dependency versions an
 documentation from local package caches without network access. It sits in the application layer,
 which orchestrates domain rules and ports into use cases without touching storage directly.
 
-Transaction Management: `DepsDocsApplicationService` opens no transaction; it performs no
-persistence of its own and works on values already loaded.
+Transaction Management: `DepsDocsApplicationService` opens no transaction itself; the repositories
+behind its ports own any transaction.
 
 Error Handling: `DepsDocsApplicationService` itself has no failure mode; the operations that use it
 return `Result` values with the engine error codes. This keeps the behaviour of
@@ -46,18 +46,18 @@ return `Result` values with the engine error codes. This keeps the behaviour of
 
 Input Validation: None. `DepsDocsApplicationService` performs no validation of its own.
 
-Output Transformation: `DepsDocsApplicationService` maps between the in-memory domain values and
-their stored or wire form field by field, without losing information on a round trip.
+Output Transformation: `DepsDocsApplicationService` derives its result from its inputs; it does not
+convert between a stored or wire form and domain values.
 
 Thread Safety: `DepsDocsApplicationService` holds plain owned data with no interior mutability, so
 it is `Send` and `Sync` whenever its fields are and can be shared by reference safely.
 
-Testing Support: `DepsDocsApplicationService` needs no live service to test; tests build its inputs
-in memory and compare the result directly. This keeps the behaviour of `DepsDocsApplicationService`
-explicit for every caller in the deps module.
+Testing Support: `DepsDocsApplicationService` needs no network service; tests drive it against a
+temporary directory or in-memory port implementations. This keeps the behaviour of
+`DepsDocsApplicationService` explicit for every caller in the deps module.
 
 Usage Context:
-- called by the deps presentation layer when a request needs deps docs application service
+- called by the bridge `Engine` when a request needs deps docs application service
 - used in tests to exercise deps docs application service without the full engine
 
 Fields: `DepsDocsApplicationService` has `files` (`Box<dyn ProjectFiles>`), `sources` (`Box<dyn
@@ -142,7 +142,7 @@ impl DepsDocsApplicationService {
     `DepsDocsApplicationService::new` explicit for every caller in the deps module.
 
     Usage Context:
-    - called by the deps presentation layer when a request needs new
+    - called by the bridge `Engine` when a request needs new
     - used in tests to exercise new without the full engine
 
     Visibility: `DepsDocsApplicationService::new` is public API of the deps application crate;
@@ -193,23 +193,22 @@ impl DepsDocsApplicationService {
     Parameters:
     - `ecosystem` - the ecosystem of type `Option<Ecosystem>`, taken by value
 
-    Workflow Orchestration: `DepsDocsApplicationService::list` reads its inputs, applies the deps
-    rules in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `DepsDocsApplicationService::list` explicit for every caller
-    in the deps module. The deps module resolves lockfile-exact dependency versions and serves their
+    Workflow Orchestration: `DepsDocsApplicationService::list` reads lockfiles through the
+    `ProjectFiles` port, so its result depends on that external state as well as on its arguments.
+    This keeps the behaviour of `DepsDocsApplicationService::list` explicit for every caller in the
+    deps module. The deps module resolves lockfile-exact dependency versions and serves their
     documentation from local package caches without network access.
 
-    Domain Coordination: `DepsDocsApplicationService::list` reads its inputs, applies the deps rules
-    in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `DepsDocsApplicationService::list` explicit for every caller
-    in the deps module.
+    Domain Coordination: `DepsDocsApplicationService::list` reads lockfiles through the
+    `ProjectFiles` port, so its result depends on that external state as well as on its arguments.
+    This keeps the behaviour of `DepsDocsApplicationService::list` explicit for every caller in the
+    deps module.
 
     Infrastructure Coordination:
-    - `DepsDocsApplicationService::list` performs no external operation; it works on values already
-      in memory
+    - `DepsDocsApplicationService::list` reads lockfiles through the `ProjectFiles` port
 
-    Transaction Management: `DepsDocsApplicationService::list` opens no transaction; it performs no
-    persistence of its own and works on values already loaded.
+    Transaction Management: `DepsDocsApplicationService::list` opens no transaction itself; any
+    persistence happens behind the port it calls, which owns its own transaction handling.
 
     Input Validation: Check `ecosystem.is_some_and(|e| e != kind.ecosystem())` and take the early
     branch when it holds. Check `let Some(text) = self.files.read_text(path)?` and take the early
@@ -219,10 +218,9 @@ impl DepsDocsApplicationService {
     when the operation is refused. The caller owns the returned value and may keep it after
     `DepsDocsApplicationService::list` ends. No partially built value is ever returned.
 
-    Side Effects: `DepsDocsApplicationService::list` performs no I/O, touches no global state and
-    leaves its arguments unchanged, so calling it twice with the same input gives the same result.
-    This keeps the behaviour of `DepsDocsApplicationService::list` explicit for every caller in the
-    deps module.
+    Side Effects: `DepsDocsApplicationService::list` reads lockfiles through the `ProjectFiles`
+    port, so its result also depends on that external state. This keeps the behaviour of
+    `DepsDocsApplicationService::list` explicit for every caller in the deps module.
 
     Error Handling: `DepsDocsApplicationService::list` reports every failure as `EngineError` inside
     the returned `Result` and never panics on bad input; callers match on the error code to decide
@@ -235,12 +233,13 @@ impl DepsDocsApplicationService {
     Thread Safety: `DepsDocsApplicationService::list` takes `&self` and does not mutate shared state
     through it, so concurrent calls on a shared reference are as safe as the receiver type allows.
 
-    Testing Support: `DepsDocsApplicationService::list` needs no live service to test; tests build
-    its inputs in memory and compare the result directly. This keeps the behaviour of
-    `DepsDocsApplicationService::list` explicit for every caller in the deps module.
+    Testing Support: `DepsDocsApplicationService::list` needs no network service, but it reads
+    lockfiles through the `ProjectFiles` port, so tests drive it against a temporary directory or
+    in-memory port implementations. This keeps the behaviour of `DepsDocsApplicationService::list`
+    explicit for every caller in the deps module.
 
     Usage Context:
-    - called by the deps presentation layer when a request needs list
+    - called by the bridge `Engine` when a request needs list
     - used in tests to exercise list without the full engine
 
     Visibility: `DepsDocsApplicationService::list` is public API of the deps application crate;
@@ -251,10 +250,9 @@ impl DepsDocsApplicationService {
     Generics: None. No generic parameters.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
-    Decision Order: `DepsDocsApplicationService::list` reads its inputs, applies the deps rules in a
-    fixed order and returns the first decisive result, so the outcome depends only on the inputs.
-    This keeps the behaviour of `DepsDocsApplicationService::list` explicit for every caller in the
-    deps module.
+    Decision Order: `DepsDocsApplicationService::list` reads lockfiles through the `ProjectFiles`
+    port, so its result depends on that external state as well as on its arguments. This keeps the
+    behaviour of `DepsDocsApplicationService::list` explicit for every caller in the deps module.
 
     Budget Enforcement: `DepsDocsApplicationService::list` respects the byte budget passed down from
     the request and never renders more output than that budget allows. This keeps the behaviour of
@@ -319,23 +317,22 @@ impl DepsDocsApplicationService {
     - `query` - the query of type `Option<&str>`, taken by value
     - `budget` - the budget of type `ByteBudget`, taken by value
 
-    Workflow Orchestration: `DepsDocsApplicationService::docs` reads its inputs, applies the deps
-    rules in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `DepsDocsApplicationService::docs` explicit for every caller
-    in the deps module. The deps module resolves lockfile-exact dependency versions and serves their
+    Workflow Orchestration: `DepsDocsApplicationService::docs` reads lockfiles and package sources
+    through its ports, so its result depends on that external state as well as on its arguments.
+    This keeps the behaviour of `DepsDocsApplicationService::docs` explicit for every caller in the
+    deps module. The deps module resolves lockfile-exact dependency versions and serves their
     documentation from local package caches without network access.
 
-    Domain Coordination: `DepsDocsApplicationService::docs` reads its inputs, applies the deps rules
-    in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `DepsDocsApplicationService::docs` explicit for every caller
-    in the deps module.
+    Domain Coordination: `DepsDocsApplicationService::docs` reads lockfiles and package sources
+    through its ports, so its result depends on that external state as well as on its arguments.
+    This keeps the behaviour of `DepsDocsApplicationService::docs` explicit for every caller in the
+    deps module.
 
     Infrastructure Coordination:
-    - `DepsDocsApplicationService::docs` performs no external operation; it works on values already
-      in memory
+    - `DepsDocsApplicationService::docs` reads lockfiles and package sources through its ports
 
-    Transaction Management: `DepsDocsApplicationService::docs` opens no transaction; it performs no
-    persistence of its own and works on values already loaded.
+    Transaction Management: `DepsDocsApplicationService::docs` opens no transaction itself; any
+    persistence happens behind the port it calls, which owns its own transaction handling.
 
     Input Validation: Check `matches.is_empty()` and take the early branch when it holds.
 
@@ -343,10 +340,9 @@ impl DepsDocsApplicationService {
     when the operation is refused. The caller owns the returned value and may keep it after
     `DepsDocsApplicationService::docs` ends. No partially built value is ever returned.
 
-    Side Effects: `DepsDocsApplicationService::docs` performs no I/O, touches no global state and
-    leaves its arguments unchanged, so calling it twice with the same input gives the same result.
-    This keeps the behaviour of `DepsDocsApplicationService::docs` explicit for every caller in the
-    deps module.
+    Side Effects: `DepsDocsApplicationService::docs` reads lockfiles and package sources through its
+    ports, so its result also depends on that external state. This keeps the behaviour of
+    `DepsDocsApplicationService::docs` explicit for every caller in the deps module.
 
     Error Handling: `DepsDocsApplicationService::docs` reports every failure as `EngineError` inside
     the returned `Result` and never panics on bad input; callers match on the error code to decide
@@ -359,12 +355,13 @@ impl DepsDocsApplicationService {
     Thread Safety: `DepsDocsApplicationService::docs` takes `&self` and does not mutate shared state
     through it, so concurrent calls on a shared reference are as safe as the receiver type allows.
 
-    Testing Support: `DepsDocsApplicationService::docs` needs no live service to test; tests build
-    its inputs in memory and compare the result directly. This keeps the behaviour of
+    Testing Support: `DepsDocsApplicationService::docs` needs no network service, but it reads
+    lockfiles and package sources through its ports, so tests drive it against a temporary directory
+    or in-memory port implementations. This keeps the behaviour of
     `DepsDocsApplicationService::docs` explicit for every caller in the deps module.
 
     Usage Context:
-    - called by the deps presentation layer when a request needs docs
+    - called by the bridge `Engine` when a request needs docs
     - used in tests to exercise docs without the full engine
 
     Visibility: `DepsDocsApplicationService::docs` is public API of the deps application crate;
@@ -375,10 +372,10 @@ impl DepsDocsApplicationService {
     Generics: None. No generic parameters.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
-    Decision Order: `DepsDocsApplicationService::docs` reads its inputs, applies the deps rules in a
-    fixed order and returns the first decisive result, so the outcome depends only on the inputs.
-    This keeps the behaviour of `DepsDocsApplicationService::docs` explicit for every caller in the
-    deps module.
+    Decision Order: `DepsDocsApplicationService::docs` reads lockfiles and package sources through
+    its ports, so its result depends on that external state as well as on its arguments. This keeps
+    the behaviour of `DepsDocsApplicationService::docs` explicit for every caller in the deps
+    module.
 
     Budget Enforcement: `DepsDocsApplicationService::docs` respects the byte budget passed down from
     the request and never renders more output than that budget allows. This keeps the behaviour of

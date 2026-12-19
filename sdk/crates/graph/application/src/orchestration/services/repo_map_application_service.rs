@@ -17,12 +17,12 @@ powers the ranked repo map and change impact reports.
 Use Case Responsibilities:
 - `RepoMapApplicationService` keeps the graph module rules in one place so every caller applies them
   the same way
-- `RepoMapApplicationService` stays deterministic for the same inputs so repeated agent requests
-  give the same answer
+- `RepoMapApplicationService` gives the same answer for the same inputs as long as the files, stores
+  or processes behind it are unchanged
 
-Domain Coordination: `RepoMapApplicationService` reads its inputs, applies the graph rules in a
-fixed order and returns the first decisive result, so the outcome depends only on the inputs. This
-keeps the behaviour of `RepoMapApplicationService` explicit for every caller in the graph module.
+Domain Coordination: `RepoMapApplicationService` combines its inputs with the state read through its
+ports or handles, so results depend on that state as well as on the inputs. This keeps the behaviour
+of `RepoMapApplicationService` explicit for every caller in the graph module.
 
 Infrastructure Dependencies:
 - `graph_domain` - a crate this file imports
@@ -33,8 +33,8 @@ Workflow Description: Ranks the symbol graph with Personalized PageRank and rend
 into a budget. It belongs to the graph module, which turns indexed definitions and references into a
 weighted symbol graph that powers the ranked repo map and change impact reports.
 
-Transaction Management: `RepoMapApplicationService` opens no transaction; it performs no persistence
-of its own and works on values already loaded.
+Transaction Management: `RepoMapApplicationService` opens no transaction itself; the repositories
+behind its ports own any transaction.
 
 Error Handling: `RepoMapApplicationService` itself has no failure mode; the operations that use it
 return `Result` values with the engine error codes. This keeps the behaviour of
@@ -42,18 +42,18 @@ return `Result` values with the engine error codes. This keeps the behaviour of
 
 Input Validation: None. `RepoMapApplicationService` performs no validation of its own.
 
-Output Transformation: `RepoMapApplicationService` maps between the in-memory domain values and
-their stored or wire form field by field, without losing information on a round trip.
+Output Transformation: `RepoMapApplicationService` derives its result from its inputs; it does not
+convert between a stored or wire form and domain values.
 
 Thread Safety: `RepoMapApplicationService` holds plain owned data with no interior mutability, so it
 is `Send` and `Sync` whenever its fields are and can be shared by reference safely.
 
-Testing Support: `RepoMapApplicationService` needs no live service to test; tests build its inputs
-in memory and compare the result directly. This keeps the behaviour of `RepoMapApplicationService`
-explicit for every caller in the graph module.
+Testing Support: `RepoMapApplicationService` needs no network service; tests drive it against a
+temporary directory or in-memory port implementations. This keeps the behaviour of
+`RepoMapApplicationService` explicit for every caller in the graph module.
 
 Usage Context:
-- called by the graph presentation layer when a request needs repo map application service
+- called by the bridge `Engine` when a request needs repo map application service
 - used in tests to exercise repo map application service without the full engine
 
 Fields: `RepoMapApplicationService` has `graph` (`Box<dyn GraphRepository>`). Each field is set once
@@ -133,7 +133,7 @@ impl RepoMapApplicationService {
     `RepoMapApplicationService::new` explicit for every caller in the graph module.
 
     Usage Context:
-    - called by the graph presentation layer when a request needs new
+    - called by the bridge `Engine` when a request needs new
     - used in tests to exercise new without the full engine
 
     Visibility: `RepoMapApplicationService::new` is public API of the graph application crate;
@@ -178,23 +178,23 @@ impl RepoMapApplicationService {
     - `focus_symbols` - the focus symbols of type `&[String]`, borrowed for the duration of the call
     - `budget` - the budget of type `ByteBudget`, taken by value
 
-    Workflow Orchestration: `RepoMapApplicationService::repo_map` reads its inputs, applies the
-    graph rules in a fixed order and returns the first decisive result, so the outcome depends only
-    on the inputs. This keeps the behaviour of `RepoMapApplicationService::repo_map` explicit for
-    every caller in the graph module. The graph module turns indexed definitions and references into
-    a weighted symbol graph that powers the ranked repo map and change impact reports.
+    Workflow Orchestration: `RepoMapApplicationService::repo_map` loads the symbol graph through the
+    `GraphRepository` port, so its result depends on that external state as well as on its
+    arguments. This keeps the behaviour of `RepoMapApplicationService::repo_map` explicit for every
+    caller in the graph module. The graph module turns indexed definitions and references into a
+    weighted symbol graph that powers the ranked repo map and change impact reports.
 
-    Domain Coordination: `RepoMapApplicationService::repo_map` reads its inputs, applies the graph
-    rules in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `RepoMapApplicationService::repo_map` explicit for every
+    Domain Coordination: `RepoMapApplicationService::repo_map` loads the symbol graph through the
+    `GraphRepository` port, so its result depends on that external state as well as on its
+    arguments. This keeps the behaviour of `RepoMapApplicationService::repo_map` explicit for every
     caller in the graph module.
 
     Infrastructure Coordination:
-    - `RepoMapApplicationService::repo_map` performs no external operation; it works on values
-      already in memory
+    - `RepoMapApplicationService::repo_map` loads the symbol graph through the `GraphRepository`
+      port
 
-    Transaction Management: `RepoMapApplicationService::repo_map` opens no transaction; it performs
-    no persistence of its own and works on values already loaded.
+    Transaction Management: `RepoMapApplicationService::repo_map` opens no transaction itself; any
+    persistence happens behind the port it calls, which owns its own transaction handling.
 
     Input Validation: Check `nodes.is_empty()` and take the early branch when it holds. Check
     `nodes.is_empty()` and take the early branch when it holds. Check `n.signature.is_empty()` and
@@ -205,10 +205,10 @@ impl RepoMapApplicationService {
     when the operation is refused. The caller owns the returned value and may keep it after
     `RepoMapApplicationService::repo_map` ends. No partially built value is ever returned.
 
-    Side Effects: `RepoMapApplicationService::repo_map` performs no I/O, touches no global state and
-    leaves its arguments unchanged, so calling it twice with the same input gives the same result.
-    This keeps the behaviour of `RepoMapApplicationService::repo_map` explicit for every caller in
-    the graph module.
+    Side Effects: `RepoMapApplicationService::repo_map` loads the symbol graph through the
+    `GraphRepository` port, so its result also depends on that external state. This keeps the
+    behaviour of `RepoMapApplicationService::repo_map` explicit for every caller in the graph
+    module.
 
     Error Handling: `RepoMapApplicationService::repo_map` reports every failure as `EngineError`
     inside the returned `Result` and never panics on bad input; callers match on the error code to
@@ -222,12 +222,13 @@ impl RepoMapApplicationService {
     state through it, so concurrent calls on a shared reference are as safe as the receiver type
     allows.
 
-    Testing Support: `RepoMapApplicationService::repo_map` needs no live service to test; tests
-    build its inputs in memory and compare the result directly. This keeps the behaviour of
+    Testing Support: `RepoMapApplicationService::repo_map` needs no network service, but it loads
+    the symbol graph through the `GraphRepository` port, so tests drive it against a temporary
+    directory or in-memory port implementations. This keeps the behaviour of
     `RepoMapApplicationService::repo_map` explicit for every caller in the graph module.
 
     Usage Context:
-    - called by the graph presentation layer when a request needs repo map
+    - called by the bridge `Engine` when a request needs repo map
     - used in tests to exercise repo map without the full engine
 
     Visibility: `RepoMapApplicationService::repo_map` is public API of the graph application crate;
@@ -238,9 +239,9 @@ impl RepoMapApplicationService {
     Generics: None. No generic parameters.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
-    Decision Order: `RepoMapApplicationService::repo_map` reads its inputs, applies the graph rules
-    in a fixed order and returns the first decisive result, so the outcome depends only on the
-    inputs. This keeps the behaviour of `RepoMapApplicationService::repo_map` explicit for every
+    Decision Order: `RepoMapApplicationService::repo_map` loads the symbol graph through the
+    `GraphRepository` port, so its result depends on that external state as well as on its
+    arguments. This keeps the behaviour of `RepoMapApplicationService::repo_map` explicit for every
     caller in the graph module.
 
     Budget Enforcement: `RepoMapApplicationService::repo_map` respects the byte budget passed down

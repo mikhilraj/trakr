@@ -24,8 +24,8 @@ no inline literals, and depends only on the layers below its own.
 Integration Approach: `FsSourceTreeAdapter` has the integration approach expected of the indexer
 infrastructure layer and adds no special behaviour of its own.
 
-Performance Considerations: `FsSourceTreeAdapter` runs in constant time apart from the allocation of
-the value it returns.
+Performance Considerations: Building or reading a `FsSourceTreeAdapter` value costs no more than its
+fields; the cost of each method is stated on that method.
 
 Error Handling: `FsSourceTreeAdapter` itself has no failure mode; the operations that use it return
 `Result` values with the engine error codes.
@@ -69,8 +69,8 @@ impl FsSourceTreeAdapter {
     - `FsSourceTreeAdapter::new` performs no external operation; it works on values already in
       memory
 
-    Data Serialization: `FsSourceTreeAdapter::new` maps between the in-memory domain values and
-    their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `FsSourceTreeAdapter::new` derives its result from its inputs; it does not
+    convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `FsSourceTreeAdapter::new` performs no runtime validation; typed inputs carry every invariant
@@ -104,7 +104,8 @@ impl FsSourceTreeAdapter {
 
     Returns: `FsSourceTreeAdapter`, owned by the caller.
 
-    Generics: None. No generic parameters.
+    Generics: `root` is `impl Into<PathBuf>`, so each call is monomorphised for the concrete
+    argument type.
     Lifetimes: None. No explicit lifetimes; elision covers every borrow.
 
     Created_on: 19th-Dec-2026
@@ -127,22 +128,21 @@ impl FsSourceTreeAdapter {
     infrastructure layer, which implements domain ports against SQLite, the filesystem, tree-sitter
     and git.
 
-    Algorithm: `FsSourceTreeAdapter::resolve` reads its inputs, applies the indexer rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `FsSourceTreeAdapter::resolve` reads filesystem metadata to canonicalize paths, so
+    its result depends on that external state as well as on its arguments.
 
     External Operations:
-    - `FsSourceTreeAdapter::resolve` performs no external operation; it works on values already in
-      memory
+    - `FsSourceTreeAdapter::resolve` reads filesystem metadata to canonicalize paths
 
-    Data Serialization: `FsSourceTreeAdapter::resolve` maps between the in-memory domain values and
-    their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `FsSourceTreeAdapter::resolve` derives its result from its inputs and the
+    external state it reads; it does not convert between a stored or wire form and domain values.
 
     Validation Steps:
-    - `FsSourceTreeAdapter::resolve` performs no runtime validation; typed inputs carry every
-      invariant
+    - Reject empty strings, NUL bytes, absolute paths, `..` components, `.`-only paths, and
+      symlinks (including dangling symlinks) whose canonical target escapes the repository root.
 
     Side Effects:
-    - `FsSourceTreeAdapter::resolve` performs no I/O and changes no shared state
+    - `FsSourceTreeAdapter::resolve` reads filesystem metadata to canonicalize paths
 
     Technical Errors:
     - `EngineError` when the input or the underlying resource cannot satisfy the request
@@ -154,8 +154,8 @@ impl FsSourceTreeAdapter {
     values; after a successful call the result satisfies the invariants of its type and the inputs
     are unchanged.
 
-    Performance: `FsSourceTreeAdapter::resolve` runs in constant time apart from the allocation of
-    the value it returns.
+    Performance: The cost of `FsSourceTreeAdapter::resolve` is dominated by I/O: it reads filesystem
+    metadata to canonicalize paths.
 
     Thread Safety: `FsSourceTreeAdapter::resolve` is an associated function with no receiver and
     keeps no global or static mutable state, so concurrent calls with independent arguments are
@@ -188,16 +188,46 @@ impl FsSourceTreeAdapter {
     */
     pub fn resolve(root: &Path, relative: &str) -> Result<PathBuf, EngineError> {
         let rel = Path::new(relative);
+        let mut has_normal = false;
+        let mut bad_component = false;
+        for component in rel.components() {
+            match component {
+                Component::Normal(_) => has_normal = true,
+                Component::CurDir => {}
+                _ => bad_component = true,
+            }
+        }
         if relative.is_empty()
-            || rel
-                .components()
-                .any(|c| !matches!(c, Component::Normal(_) | Component::CurDir))
+            || relative.contains('\0')
+            || rel.is_absolute()
+            || bad_component
+            || !has_normal
         {
             return Err(EngineError::validation(format!(
                 "`{relative}` must be a repository-relative path without `..`"
             )));
         }
-        Ok(root.join(rel))
+        let full = root.join(rel);
+        let Ok(canonical_root) = root.canonicalize() else {
+            // Nothing exists under a missing root, so no symlink can redirect the path.
+            return Ok(full);
+        };
+        // The deepest entry that exists, a dangling symlink included, must resolve inside the
+        // root; otherwise a symlink in the workspace would let a read or write escape it.
+        let escapes = || {
+            EngineError::validation(format!(
+                "`{relative}` resolves outside the repository root through a symlink"
+            ))
+        };
+        let existing = full
+            .ancestors()
+            .find(|p| p.symlink_metadata().is_ok())
+            .ok_or_else(escapes)?;
+        let canonical = existing.canonicalize().map_err(|_| escapes())?;
+        if !canonical.starts_with(&canonical_root) {
+            return Err(escapes());
+        }
+        Ok(full)
     }
 
     /*
@@ -207,20 +237,20 @@ impl FsSourceTreeAdapter {
     infrastructure layer, which implements domain ports against SQLite, the filesystem, tree-sitter
     and git.
 
-    Algorithm: `FsSourceTreeAdapter::walk` reads its inputs, applies the indexer rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `FsSourceTreeAdapter::walk` walks the workspace directory tree and reads `.gitignore`
+    files, so its result depends on that external state as well as on its arguments.
 
     External Operations:
     - `FsSourceTreeAdapter::walk` touches the filesystem under the workspace or cache root
 
-    Data Serialization: `FsSourceTreeAdapter::walk` maps between the in-memory domain values and
-    their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `FsSourceTreeAdapter::walk` derives its result from its inputs and the
+    external state it reads; it does not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - Check `let Ok(content) = fs::read_to_string(dir.join(".gitignore"))` and take the early branch
       when it holds.
-    - Check `!rel.is_empty() => return Ok(()),             Err(e) =>` and take the early branch when
-      it holds.
+    - When a subdirectory cannot be read, skip it; only a failure to read the root directory itself
+      is an error.
     - Check `file_type.is_symlink()` and take the early branch when it holds.
     - Check `rel.is_empty()` and take the early branch when it holds.
 
@@ -333,14 +363,14 @@ impl SourceTree for FsSourceTreeAdapter {
     records their symbols and references in the local index. It sits in the infrastructure layer,
     which implements domain ports against SQLite, the filesystem, tree-sitter and git.
 
-    Algorithm: `FsSourceTreeAdapter::list_files` reads its inputs, applies the indexer rules in a
-    fixed order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `FsSourceTreeAdapter::list_files` walks the workspace directory tree and reads
+    `.gitignore` files, so its result depends on that external state as well as on its arguments.
 
     External Operations:
     - `FsSourceTreeAdapter::list_files` touches the filesystem under the workspace or cache root
 
-    Data Serialization: `FsSourceTreeAdapter::list_files` maps between the in-memory domain values
-    and their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `FsSourceTreeAdapter::list_files` derives its result from its inputs and the
+    external state it reads; it does not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - Check `!self.root.is_dir()` and take the early branch when it holds.
@@ -413,14 +443,14 @@ impl SourceTree for FsSourceTreeAdapter {
     records their symbols and references in the local index. It sits in the infrastructure layer,
     which implements domain ports against SQLite, the filesystem, tree-sitter and git.
 
-    Algorithm: `FsSourceTreeAdapter::read` reads its inputs, applies the indexer rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `FsSourceTreeAdapter::read` reads a file under the repository root, so its result
+    depends on that external state as well as on its arguments.
 
     External Operations:
     - `FsSourceTreeAdapter::read` touches the filesystem under the workspace or cache root
 
-    Data Serialization: `FsSourceTreeAdapter::read` maps between the in-memory domain values and
-    their stored or wire form field by field, without losing information on a round trip.
+    Data Serialization: `FsSourceTreeAdapter::read` derives its result from its inputs and the
+    external state it reads; it does not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - Check `e.kind() == std::io::ErrorKind::NotFound` and take the early branch when it holds.

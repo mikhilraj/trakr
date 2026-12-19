@@ -34,7 +34,7 @@ Evaluation Criteria:
 
 Usage Context:
 - called by the indexer application services when a request needs pattern
-- used in tests to exercise pattern without the full engine
+- not referenced directly by any test
 
 Composability:
 - `Pattern` keeps the indexer module rules in one place so every caller applies them the same way
@@ -412,7 +412,8 @@ Business Rules Applied:
   answer
 
 Validation Steps:
-- Check `glob.get(1) == Some(&'*') =>` and take the early branch when it holds.
+- Treat a leading `**` as matching any number of directories: `**` followed by a slash matches zero
+  or more leading directories, and a bare `**` matches everything.
 - Check `glob.get(2) == Some(&'/')` and take the early branch when it holds.
 - Check `rest.is_empty()` and take the early branch when it holds.
 - Check `glob_match(rest, &text[i..])` and take the early branch when it holds.
@@ -504,32 +505,40 @@ fn glob_match(glob: &[char], text: &[char]) -> bool {
 }
 
 /*
-Module Title: Indexer Domain Tests
+Module Title: Unit Tests of `ignore_rules_specification.rs`
 
-Module Description: The `tests` module holds `rules`, `always_skips_vcs_build_and_dependency_dirs`,
-`basename_globs_match_at_any_depth`, `anchored_and_double_star_patterns`,
-`negation_and_classes_and_nested_files`. It belongs to the indexer module, which walks the
-workspace, parses supported source files with tree-sitter and records their symbols and references
-in the local index.
+Module Description: The `tests` module holds the unit tests of `ignore_rules_specification.rs`:
+`always_skips_vcs_build_and_dependency_dirs`, `basename_globs_match_at_any_depth`,
+`anchored_and_double_star_patterns`, `negation_and_classes_and_nested_files`. It is compiled only
+under `cfg(test)`, so it is not part of the built library, and it reaches the private items of the
+file through `use super::*`. Following the [test_code] rule, the test functions inside it carry no
+item comments; their names say what they check. The tests build every value they need in memory,
+call the items under test directly and compare the results with assertions, so a failure points at
+the exact item and input that broke.
 
 Domain Responsibility:
-- `tests` gathers the tests items of the indexer domain crate under one path
-- `tests` keeps each tests item in its own file so every item has one home
+- `always_skips_vcs_build_and_dependency_dirs` - a unit test of `ignore_rules_specification.rs`
+- `basename_globs_match_at_any_depth` - a unit test of `ignore_rules_specification.rs`
+- `anchored_and_double_star_patterns` - a unit test of `ignore_rules_specification.rs`
+- `negation_and_classes_and_nested_files` - a unit test of `ignore_rules_specification.rs`
 
 Key Specifications:
-- `rules` - the rules item
-- `always_skips_vcs_build_and_dependency_dirs` - the always skips vcs build and dependency dirs item
-- `basename_globs_match_at_any_depth` - the basename globs match at any depth item
-- `anchored_and_double_star_patterns` - the anchored and double star patterns item
-- `negation_and_classes_and_nested_files` - the negation and classes and nested files item
+- `always_skips_vcs_build_and_dependency_dirs` - a unit test of `ignore_rules_specification.rs`
+- `basename_globs_match_at_any_depth` - a unit test of `ignore_rules_specification.rs`
+- `anchored_and_double_star_patterns` - a unit test of `ignore_rules_specification.rs`
+- `negation_and_classes_and_nested_files` - a unit test of `ignore_rules_specification.rs`
 
 Business Rules:
-- items under `tests` depend only on the layers below the domain layer
-- each file under `tests` holds one primary item named after the file
+- `always_skips_vcs_build_and_dependency_dirs` - a unit test of `ignore_rules_specification.rs`
+- `basename_globs_match_at_any_depth` - a unit test of `ignore_rules_specification.rs`
+- `anchored_and_double_star_patterns` - a unit test of `ignore_rules_specification.rs`
+- `negation_and_classes_and_nested_files` - a unit test of `ignore_rules_specification.rs`
 
 Composability:
-- `tests` gathers the tests items of the indexer domain crate under one path
-- `tests` keeps each tests item in its own file so every item has one home
+- `always_skips_vcs_build_and_dependency_dirs` - a unit test of `ignore_rules_specification.rs`
+- `basename_globs_match_at_any_depth` - a unit test of `ignore_rules_specification.rs`
+- `anchored_and_double_star_patterns` - a unit test of `ignore_rules_specification.rs`
+- `negation_and_classes_and_nested_files` - a unit test of `ignore_rules_specification.rs`
 
 Architecture Layer: Domain layer
 Bounded Context: Indexer context
@@ -548,84 +557,12 @@ Related_tickets: N/A
 mod tests {
     use super::*;
 
-    /*
-    Purpose: Test `rules` checks that rules. It belongs to the indexer module, which walks the
-    workspace, parses supported source files with tree-sitter and records their symbols and
-    references in the local index. It sits in the domain layer, which holds pure types and rules and
-    performs no I/O.
-
-    Business Rules Applied:
-    - `rules` keeps the indexer module rules in one place so every caller applies them the same way
-    - `rules` stays deterministic for the same inputs so repeated agent requests give the same
-      answer
-
-    Validation Steps:
-    - `rules` performs no runtime validation; typed inputs carry every invariant
-    - `rules` applies the same rule on every call, independent of call order
-
-    Parameters:
-    - `content` - the content of type `&str`, borrowed for the duration of the call
-
-    Returns: `IgnoreRules`, owned by the caller. The caller owns the returned value and may keep it
-    after `rules` ends.
-
-    Generics: No generic type parameters are declared; every type in the signature of `rules` is
-    concrete and fixed at compile time.
-    Lifetimes: No explicit lifetime parameters; lifetime elision ties every borrow in `rules` to its
-    receiver or argument.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     fn rules(content: &str) -> IgnoreRules {
         let mut rules = IgnoreRules::new();
         rules.add_gitignore("", content);
         rules
     }
 
-    /*
-    Purpose: Test `always_skips_vcs_build_and_dependency_dirs` checks that always skips vcs build
-    and dependency dirs. It belongs to the indexer module, which walks the workspace, parses
-    supported source files with tree-sitter and records their symbols and references in the local
-    index. It sits in the domain layer, which holds pure types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `always_skips_vcs_build_and_dependency_dirs` keeps the indexer module rules in one place so
-      every caller applies them the same way
-    - `always_skips_vcs_build_and_dependency_dirs` stays deterministic for the same inputs so
-      repeated agent requests give the same answer
-
-    Validation Steps:
-    - `always_skips_vcs_build_and_dependency_dirs` performs no runtime validation; typed inputs
-      carry every invariant
-    - `always_skips_vcs_build_and_dependency_dirs` applies the same rule on every call, independent
-      of call order
-
-    Parameters: None. `always_skips_vcs_build_and_dependency_dirs` takes no arguments.
-
-    Returns: None. `always_skips_vcs_build_and_dependency_dirs` returns unit and reports its outcome
-    through its side effects.
-
-    Generics: No generic type parameters are declared; every type in the signature of
-    `always_skips_vcs_build_and_dependency_dirs` is concrete and fixed at compile time.
-    Lifetimes: No explicit lifetime parameters; lifetime elision ties every borrow in
-    `always_skips_vcs_build_and_dependency_dirs` to its receiver or argument.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn always_skips_vcs_build_and_dependency_dirs() {
         let rules = IgnoreRules::new();
@@ -642,43 +579,6 @@ mod tests {
         assert!(!rules.is_ignored("target.rs", false));
     }
 
-    /*
-    Purpose: Test `basename_globs_match_at_any_depth` checks that basename globs match at any depth.
-    It belongs to the indexer module, which walks the workspace, parses supported source files with
-    tree-sitter and records their symbols and references in the local index. It sits in the domain
-    layer, which holds pure types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `basename_globs_match_at_any_depth` keeps the indexer module rules in one place so every
-      caller applies them the same way
-    - `basename_globs_match_at_any_depth` stays deterministic for the same inputs so repeated agent
-      requests give the same answer
-
-    Validation Steps:
-    - `basename_globs_match_at_any_depth` performs no runtime validation; typed inputs carry every
-      invariant
-    - `basename_globs_match_at_any_depth` applies the same rule on every call, independent of call
-      order
-
-    Parameters: None. `basename_globs_match_at_any_depth` takes no arguments.
-
-    Returns: None. `basename_globs_match_at_any_depth` returns unit and reports its outcome through
-    its side effects.
-
-    Generics: No generic type parameters are declared; every type in the signature of
-    `basename_globs_match_at_any_depth` is concrete and fixed at compile time.
-    Lifetimes: No explicit lifetime parameters; lifetime elision ties every borrow in
-    `basename_globs_match_at_any_depth` to its receiver or argument.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn basename_globs_match_at_any_depth() {
         let rules = rules("*.log\n# comment\n\nbuild/\n");
@@ -689,43 +589,6 @@ mod tests {
         assert!(!rules.is_ignored("src/main.rs", false));
     }
 
-    /*
-    Purpose: Test `anchored_and_double_star_patterns` checks that anchored and double star patterns.
-    It belongs to the indexer module, which walks the workspace, parses supported source files with
-    tree-sitter and records their symbols and references in the local index. It sits in the domain
-    layer, which holds pure types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `anchored_and_double_star_patterns` keeps the indexer module rules in one place so every
-      caller applies them the same way
-    - `anchored_and_double_star_patterns` stays deterministic for the same inputs so repeated agent
-      requests give the same answer
-
-    Validation Steps:
-    - `anchored_and_double_star_patterns` performs no runtime validation; typed inputs carry every
-      invariant
-    - `anchored_and_double_star_patterns` applies the same rule on every call, independent of call
-      order
-
-    Parameters: None. `anchored_and_double_star_patterns` takes no arguments.
-
-    Returns: None. `anchored_and_double_star_patterns` returns unit and reports its outcome through
-    its side effects.
-
-    Generics: No generic type parameters are declared; every type in the signature of
-    `anchored_and_double_star_patterns` is concrete and fixed at compile time.
-    Lifetimes: No explicit lifetime parameters; lifetime elision ties every borrow in
-    `anchored_and_double_star_patterns` to its receiver or argument.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn anchored_and_double_star_patterns() {
         let rules = rules("/dist\ndocs/**/*.gen.ts\n**/fixtures\n");
@@ -736,43 +599,6 @@ mod tests {
         assert!(rules.is_ignored("deep/tree/fixtures", true));
     }
 
-    /*
-    Purpose: Test `negation_and_classes_and_nested_files` checks that negation and classes and
-    nested files. It belongs to the indexer module, which walks the workspace, parses supported
-    source files with tree-sitter and records their symbols and references in the local index. It
-    sits in the domain layer, which holds pure types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `negation_and_classes_and_nested_files` keeps the indexer module rules in one place so every
-      caller applies them the same way
-    - `negation_and_classes_and_nested_files` stays deterministic for the same inputs so repeated
-      agent requests give the same answer
-
-    Validation Steps:
-    - `negation_and_classes_and_nested_files` performs no runtime validation; typed inputs carry
-      every invariant
-    - `negation_and_classes_and_nested_files` applies the same rule on every call, independent of
-      call order
-
-    Parameters: None. `negation_and_classes_and_nested_files` takes no arguments.
-
-    Returns: None. `negation_and_classes_and_nested_files` returns unit and reports its outcome
-    through its side effects.
-
-    Generics: No generic type parameters are declared; every type in the signature of
-    `negation_and_classes_and_nested_files` is concrete and fixed at compile time.
-    Lifetimes: No explicit lifetime parameters; lifetime elision ties every borrow in
-    `negation_and_classes_and_nested_files` to its receiver or argument.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn negation_and_classes_and_nested_files() {
         let mut rules = rules("*.py\n!keep.py\nfile[0-9].rs\n");

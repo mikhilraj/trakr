@@ -17,50 +17,6 @@ const BIN: &str = env!("CARGO_BIN_EXE_trakr");
 /// Parallel tests may read the same clock tick; the counter keeps their directories apart.
 static NEXT_DIR: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-/*
-Purpose: Test `temp_dir` checks that temp dir. It belongs to the composition-root module, which is the
-composition root that wires the infrastructure adapters into the application services and starts the
-presentation layer. It sits in the integration test suite, which drives the public crate API end to
-end.
-
-Parameters:
-- `tag` - the tag of type `&str`, borrowed for the duration of the call
-
-Transformation Logic: `temp_dir` maps between the in-memory domain values and their stored or wire
-form field by field, without losing information on a round trip. This keeps the behaviour of
-`temp_dir` explicit for every caller in the composition-root module.
-
-Return Value: `PathBuf`, owned by the caller. The caller owns the returned value and may keep it
-after `temp_dir` ends. No partially built value is ever returned.
-
-Error Handling: `temp_dir` has no failure path that returns an error; inputs that cannot be handled
-fall back to a well-defined default value. This keeps the behaviour of `temp_dir` explicit for every
-caller in the composition-root module.
-
-Side Effects: `temp_dir` touches the filesystem under the workspace or cache root.
-
-Thread Safety: `temp_dir` is a free function that keeps no global or static mutable state, so it is
-safe to call from several threads at once with independent arguments.
-
-Usage Context:
-- called by the engine application services when a request needs temp dir
-- used in tests to exercise temp dir without the full engine
-
-Panics: `temp_dir` calls `unwrap` only on values whose presence an earlier step already guarantees,
-so the panic marks a broken internal invariant rather than bad input.
-
-Generics: None. No generic parameters.
-Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-Created_on: 19th-Dec-2026
-Created_by: Rusty
-Updated_on: N/A
-Updated_by: N/A
-Reviewed_by: Tyler (Senior Domain Architect)
-Review_date: 19th-Dec-2026
-Domain_expert: Sonny (Domain Expert)
-Related_tickets: N/A
-*/
 fn temp_dir(tag: &str) -> PathBuf {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -75,100 +31,12 @@ fn temp_dir(tag: &str) -> PathBuf {
     dir
 }
 
-/*
-Purpose: Test `write` checks that write. It belongs to the composition-root module, which is the composition
-root that wires the infrastructure adapters into the application services and starts the
-presentation layer. It sits in the integration test suite, which drives the public crate API end to
-end.
-
-Parameters:
-- `root` - the root of type `&Path`, borrowed for the duration of the call
-- `rel` - the rel of type `&str`, borrowed for the duration of the call
-- `text` - the text of type `&str`, borrowed for the duration of the call
-
-Transformation Logic: `write` maps between the in-memory domain values and their stored or wire form
-field by field, without losing information on a round trip. This keeps the behaviour of `write`
-explicit for every caller in the composition-root module.
-
-Return Value: None. `write` returns unit and reports its outcome through its side effects.
-
-Error Handling: `write` has no failure path that returns an error; inputs that cannot be handled
-fall back to a well-defined default value. This keeps the behaviour of `write` explicit for every
-caller in the composition-root module.
-
-Side Effects: `write` touches the filesystem under the workspace or cache root.
-
-Thread Safety: `write` is a free function that keeps no global or static mutable state, so it is
-safe to call from several threads at once with independent arguments.
-
-Usage Context:
-- called by the engine application services when a request needs write
-- used in tests to exercise write without the full engine
-
-Panics: `write` calls `unwrap` only on values whose presence an earlier step already guarantees, so
-the panic marks a broken internal invariant rather than bad input.
-
-Generics: None. No generic parameters.
-Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-Created_on: 19th-Dec-2026
-Created_by: Rusty
-Updated_on: N/A
-Updated_by: N/A
-Reviewed_by: Tyler (Senior Domain Architect)
-Review_date: 19th-Dec-2026
-Domain_expert: Sonny (Domain Expert)
-Related_tickets: N/A
-*/
 fn write(root: &Path, rel: &str, text: &str) {
     let path = root.join(rel);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, text).unwrap();
 }
 
-/*
-Purpose: Test `git` checks that git. It belongs to the composition-root module, which is the composition root
-that wires the infrastructure adapters into the application services and starts the presentation
-layer. It sits in the integration test suite, which drives the public crate API end to end.
-
-Parameters:
-- `root` - the root of type `&Path`, borrowed for the duration of the call
-- `args` - the args of type `&[&str]`, borrowed for the duration of the call
-
-Transformation Logic: `git` maps between the in-memory domain values and their stored or wire form
-field by field, without losing information on a round trip. This keeps the behaviour of `git`
-explicit for every caller in the composition-root module.
-
-Return Value: None. `git` returns unit and reports its outcome through its side effects.
-
-Error Handling: `git` has no failure path that returns an error; inputs that cannot be handled fall
-back to a well-defined default value. This keeps the behaviour of `git` explicit for every caller in
-the composition-root module.
-
-Side Effects: `git` spawns an external process and waits for it to finish.
-
-Thread Safety: `git` is a free function that keeps no global or static mutable state, so it is safe
-to call from several threads at once with independent arguments.
-
-Usage Context:
-- called by the engine application services when a request needs git
-- used in tests to exercise git without the full engine
-
-Panics: `git` calls `unwrap`, an assertion macro only on values whose presence an earlier step
-already guarantees, so the panic marks a broken internal invariant rather than bad input.
-
-Generics: None. No generic parameters.
-Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-Created_on: 19th-Dec-2026
-Created_by: Rusty
-Updated_on: N/A
-Updated_by: N/A
-Reviewed_by: Tyler (Senior Domain Architect)
-Review_date: 19th-Dec-2026
-Domain_expert: Sonny (Domain Expert)
-Related_tickets: N/A
-*/
 fn git(root: &Path, args: &[&str]) {
     let out = Command::new("git")
         .arg("-C")
@@ -191,98 +59,12 @@ fn git(root: &Path, args: &[&str]) {
     );
 }
 
-/*
-Purpose: Test `filler` checks that filler. It belongs to the composition-root module, which is the composition
-root that wires the infrastructure adapters into the application services and starts the
-presentation layer. It sits in the integration test suite, which drives the public crate API end to
-end.
-
-Parameters:
-- `lines` - the lines of type `usize`, taken by value
-
-Transformation Logic: `filler` maps between the in-memory domain values and their stored or wire
-form field by field, without losing information on a round trip. This keeps the behaviour of
-`filler` explicit for every caller in the composition-root module.
-
-Return Value: `String`, owned by the caller. The caller owns the returned value and may keep it
-after `filler` ends. No partially built value is ever returned.
-
-Error Handling: `filler` has no failure path that returns an error; inputs that cannot be handled
-fall back to a well-defined default value. This keeps the behaviour of `filler` explicit for every
-caller in the composition-root module.
-
-Side Effects: None. `filler` is pure.
-
-Thread Safety: `filler` is a free function that keeps no global or static mutable state, so it is
-safe to call from several threads at once with independent arguments.
-
-Usage Context:
-- called by the engine application services when a request needs filler
-- used in tests to exercise filler without the full engine
-
-Panics: None. `filler` does not panic.
-
-Generics: None. No generic parameters.
-Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-Created_on: 19th-Dec-2026
-Created_by: Rusty
-Updated_on: N/A
-Updated_by: N/A
-Reviewed_by: Tyler (Senior Domain Architect)
-Review_date: 19th-Dec-2026
-Domain_expert: Sonny (Domain Expert)
-Related_tickets: N/A
-*/
 fn filler(lines: usize) -> String {
     (0..lines)
         .map(|i| format!("    let filler_{i} = {i};\n"))
         .collect()
 }
 
-/*
-Purpose: A five-language repository with a git history, a lockfile and a fake cargo home. It belongs
-to the composition-root module, which is the composition root that wires the infrastructure adapters into the
-application services and starts the presentation layer. It sits in the integration test suite, which
-drives the public crate API end to end.
-
-Parameters:
-- `tag` - the tag of type `&str`, borrowed for the duration of the call
-
-Transformation Logic: `sample_repo` maps between the in-memory domain values and their stored or
-wire form field by field, without losing information on a round trip. This keeps the behaviour of
-`sample_repo` explicit for every caller in the composition-root module.
-
-Return Value: `(PathBuf, PathBuf)`, owned by the caller. The caller owns the returned value and may
-keep it after `sample_repo` ends. No partially built value is ever returned.
-
-Error Handling: `sample_repo` has no failure path that returns an error; inputs that cannot be
-handled fall back to a well-defined default value. This keeps the behaviour of `sample_repo`
-explicit for every caller in the composition-root module.
-
-Side Effects: None. `sample_repo` is pure.
-
-Thread Safety: `sample_repo` is a free function that keeps no global or static mutable state, so it
-is safe to call from several threads at once with independent arguments.
-
-Usage Context:
-- called by the engine application services when a request needs sample repo
-- used in tests to exercise sample repo without the full engine
-
-Panics: None. `sample_repo` does not panic.
-
-Generics: None. No generic parameters.
-Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-Created_on: 19th-Dec-2026
-Created_by: Rusty
-Updated_on: N/A
-Updated_by: N/A
-Reviewed_by: Tyler (Senior Domain Architect)
-Review_date: 19th-Dec-2026
-Domain_expert: Sonny (Domain Expert)
-Related_tickets: N/A
-*/
 fn sample_repo(tag: &str) -> (PathBuf, PathBuf) {
     let scratch = temp_dir(tag);
     let root = scratch.join("repo");
@@ -337,51 +119,6 @@ fn sample_repo(tag: &str) -> (PathBuf, PathBuf) {
     (scratch, root)
 }
 
-/*
-Purpose: Test `cli` checks that cli. It belongs to the composition-root module, which is the composition root
-that wires the infrastructure adapters into the application services and starts the presentation
-layer. It sits in the integration test suite, which drives the public crate API end to end.
-
-Parameters:
-- `root` - the root of type `&Path`, borrowed for the duration of the call
-- `cargo_home` - the cargo home of type `&Path`, borrowed for the duration of the call
-- `args` - the args of type `&[&str]`, borrowed for the duration of the call
-
-Transformation Logic: `cli` maps between the in-memory domain values and their stored or wire form
-field by field, without losing information on a round trip. This keeps the behaviour of `cli`
-explicit for every caller in the composition-root module.
-
-Return Value: `Output`, owned by the caller. The caller owns the returned value and may keep it
-after `cli` ends. No partially built value is ever returned.
-
-Error Handling: `cli` has no failure path that returns an error; inputs that cannot be handled fall
-back to a well-defined default value. This keeps the behaviour of `cli` explicit for every caller in
-the composition-root module.
-
-Side Effects: `cli` spawns an external process and waits for it to finish.
-
-Thread Safety: `cli` is a free function that keeps no global or static mutable state, so it is safe
-to call from several threads at once with independent arguments.
-
-Usage Context:
-- called by the engine application services when a request needs cli
-- used in tests to exercise cli without the full engine
-
-Panics: `cli` calls `unwrap` only on values whose presence an earlier step already guarantees, so
-the panic marks a broken internal invariant rather than bad input.
-
-Generics: None. No generic parameters.
-Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-Created_on: 19th-Dec-2026
-Created_by: Rusty
-Updated_on: N/A
-Updated_by: N/A
-Reviewed_by: Tyler (Senior Domain Architect)
-Review_date: 19th-Dec-2026
-Domain_expert: Sonny (Domain Expert)
-Related_tickets: N/A
-*/
 fn cli(root: &Path, cargo_home: &Path, args: &[&str]) -> Output {
     Command::new(BIN)
         .arg("--root")
@@ -393,49 +130,6 @@ fn cli(root: &Path, cargo_home: &Path, args: &[&str]) -> Output {
         .unwrap()
 }
 
-/*
-Purpose: Test `json` checks that json. It belongs to the composition-root module, which is the composition root
-that wires the infrastructure adapters into the application services and starts the presentation
-layer. It sits in the integration test suite, which drives the public crate API end to end.
-
-Parameters:
-- `out` - the out of type `&Output`, borrowed for the duration of the call
-
-Transformation Logic: `json` maps between the in-memory domain values and their stored or wire form
-field by field, without losing information on a round trip. This keeps the behaviour of `json`
-explicit for every caller in the composition-root module.
-
-Return Value: `Json`, owned by the caller. The caller owns the returned value and may keep it after
-`json` ends. No partially built value is ever returned.
-
-Error Handling: `json` has no failure path that returns an error; inputs that cannot be handled fall
-back to a well-defined default value. This keeps the behaviour of `json` explicit for every caller
-in the composition-root module.
-
-Side Effects: `json` writes to an output stream supplied by the caller.
-
-Thread Safety: `json` is a free function that keeps no global or static mutable state, so it is safe
-to call from several threads at once with independent arguments.
-
-Usage Context:
-- called by the engine application services when a request needs json
-- used in tests to exercise json without the full engine
-
-Panics: `json` calls `unwrap`, an assertion macro only on values whose presence an earlier step
-already guarantees, so the panic marks a broken internal invariant rather than bad input.
-
-Generics: None. No generic parameters.
-Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-Created_on: 19th-Dec-2026
-Created_by: Rusty
-Updated_on: N/A
-Updated_by: N/A
-Reviewed_by: Tyler (Senior Domain Architect)
-Review_date: 19th-Dec-2026
-Domain_expert: Sonny (Domain Expert)
-Related_tickets: N/A
-*/
 fn json(out: &Output) -> Json {
     assert!(
         out.status.success(),
@@ -445,52 +139,6 @@ fn json(out: &Output) -> Json {
     Json::parse(&String::from_utf8_lossy(&out.stdout)).unwrap()
 }
 
-/*
-Purpose: Test `cli_commands_end_to_end` checks that cli commands end to end. It belongs to the the engine
-module, which is the composition root that wires the infrastructure adapters into the application
-services and starts the presentation layer. It sits in the integration test suite, which drives the
-public crate API end to end.
-
-Parameters: None. `cli_commands_end_to_end` takes no arguments.
-
-Transformation Logic: `cli_commands_end_to_end` maps between the in-memory domain values and their
-stored or wire form field by field, without losing information on a round trip. This keeps the
-behaviour of `cli_commands_end_to_end` explicit for every caller in the composition-root module.
-
-Return Value: None. `cli_commands_end_to_end` returns unit and reports its outcome through its side
-effects.
-
-Error Handling: `cli_commands_end_to_end` has no failure path that returns an error; inputs that
-cannot be handled fall back to a well-defined default value. This keeps the behaviour of
-`cli_commands_end_to_end` explicit for every caller in the composition-root module.
-
-Side Effects: `cli_commands_end_to_end` touches the filesystem under the workspace or cache root; it
-spawns an external process and waits for it to finish; it writes to an output stream supplied by the
-caller.
-
-Thread Safety: `cli_commands_end_to_end` is a free function that keeps no global or static mutable
-state, so it is safe to call from several threads at once with independent arguments.
-
-Usage Context:
-- called by the engine application services when a request needs cli commands end to end
-- used in tests to exercise cli commands end to end without the full engine
-
-Panics: `cli_commands_end_to_end` calls `unwrap`, an assertion macro only on values whose presence
-an earlier step already guarantees, so the panic marks a broken internal invariant rather than bad
-input.
-
-Generics: None. No generic parameters.
-Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-Created_on: 19th-Dec-2026
-Created_by: Rusty
-Updated_on: N/A
-Updated_by: N/A
-Reviewed_by: Tyler (Senior Domain Architect)
-Review_date: 19th-Dec-2026
-Domain_expert: Sonny (Domain Expert)
-Related_tickets: N/A
-*/
 #[test]
 fn cli_commands_end_to_end() {
     let (scratch, root) = sample_repo("cli");
@@ -674,51 +322,6 @@ fn cli_commands_end_to_end() {
     fs::remove_dir_all(&scratch).unwrap();
 }
 
-/*
-Purpose: Test `request` checks that request. It belongs to the composition-root module, which is the
-composition root that wires the infrastructure adapters into the application services and starts the
-presentation layer. It sits in the integration test suite, which drives the public crate API end to
-end.
-
-Parameters:
-- `id` - the id of type `u64`, taken by value
-- `method` - the method of type `&str`, borrowed for the duration of the call
-- `params` - the params of type `Json`, taken by value
-
-Transformation Logic: `request` maps between the in-memory domain values and their stored or wire
-form field by field, without losing information on a round trip. This keeps the behaviour of
-`request` explicit for every caller in the composition-root module.
-
-Return Value: `String`, owned by the caller. The caller owns the returned value and may keep it
-after `request` ends. No partially built value is ever returned.
-
-Error Handling: `request` has no failure path that returns an error; inputs that cannot be handled
-fall back to a well-defined default value. This keeps the behaviour of `request` explicit for every
-caller in the composition-root module.
-
-Side Effects: None. `request` is pure.
-
-Thread Safety: `request` is a free function that keeps no global or static mutable state, so it is
-safe to call from several threads at once with independent arguments.
-
-Usage Context:
-- called by the engine application services when a request needs request
-- used in tests to exercise request without the full engine
-
-Panics: None. `request` does not panic.
-
-Generics: None. No generic parameters.
-Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-Created_on: 19th-Dec-2026
-Created_by: Rusty
-Updated_on: N/A
-Updated_by: N/A
-Reviewed_by: Tyler (Senior Domain Architect)
-Review_date: 19th-Dec-2026
-Domain_expert: Sonny (Domain Expert)
-Related_tickets: N/A
-*/
 fn request(id: u64, method: &str, params: Json) -> String {
     Json::obj([
         ("jsonrpc", Json::from("2.0")),
@@ -729,50 +332,6 @@ fn request(id: u64, method: &str, params: Json) -> String {
     .to_string()
 }
 
-/*
-Purpose: Test `call` checks that call. It belongs to the composition-root module, which is the composition root
-that wires the infrastructure adapters into the application services and starts the presentation
-layer. It sits in the integration test suite, which drives the public crate API end to end.
-
-Parameters:
-- `id` - the id of type `u64`, taken by value
-- `tool` - the tool of type `&str`, borrowed for the duration of the call
-- `arguments` - the arguments of type `Json`, taken by value
-
-Transformation Logic: `call` maps between the in-memory domain values and their stored or wire form
-field by field, without losing information on a round trip. This keeps the behaviour of `call`
-explicit for every caller in the composition-root module.
-
-Return Value: `String`, owned by the caller. The caller owns the returned value and may keep it
-after `call` ends. No partially built value is ever returned.
-
-Error Handling: `call` has no failure path that returns an error; inputs that cannot be handled fall
-back to a well-defined default value. This keeps the behaviour of `call` explicit for every caller
-in the composition-root module.
-
-Side Effects: None. `call` is pure.
-
-Thread Safety: `call` is a free function that keeps no global or static mutable state, so it is safe
-to call from several threads at once with independent arguments.
-
-Usage Context:
-- called by the engine application services when a request needs call
-- used in tests to exercise call without the full engine
-
-Panics: None. `call` does not panic.
-
-Generics: None. No generic parameters.
-Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-Created_on: 19th-Dec-2026
-Created_by: Rusty
-Updated_on: N/A
-Updated_by: N/A
-Reviewed_by: Tyler (Senior Domain Architect)
-Review_date: 19th-Dec-2026
-Domain_expert: Sonny (Domain Expert)
-Related_tickets: N/A
-*/
 fn call(id: u64, tool: &str, arguments: Json) -> String {
     request(
         id,
@@ -781,56 +340,6 @@ fn call(id: u64, tool: &str, arguments: Json) -> String {
     )
 }
 
-/*
-Purpose: Test `mcp_stdio_session_exposes_all_eight_tools` checks that mcp stdio session exposes all
-eight tools. It belongs to the composition-root module, which is the composition root that wires the
-infrastructure adapters into the application services and starts the presentation layer. It sits in
-the integration test suite, which drives the public crate API end to end.
-
-Parameters: None. `mcp_stdio_session_exposes_all_eight_tools` takes no arguments.
-
-Transformation Logic: `mcp_stdio_session_exposes_all_eight_tools` maps between the in-memory domain
-values and their stored or wire form field by field, without losing information on a round trip.
-This keeps the behaviour of `mcp_stdio_session_exposes_all_eight_tools` explicit for every caller in
-the composition-root module.
-
-Return Value: None. `mcp_stdio_session_exposes_all_eight_tools` returns unit and reports its outcome
-through its side effects.
-
-Error Handling: `mcp_stdio_session_exposes_all_eight_tools` has no failure path that returns an
-error; inputs that cannot be handled fall back to a well-defined default value. This keeps the
-behaviour of `mcp_stdio_session_exposes_all_eight_tools` explicit for every caller in the engine
-module.
-
-Side Effects: `mcp_stdio_session_exposes_all_eight_tools` touches the filesystem under the workspace
-or cache root; it spawns an external process and waits for it to finish; it writes to an output
-stream supplied by the caller.
-
-Thread Safety: `mcp_stdio_session_exposes_all_eight_tools` is a free function that keeps no global
-or static mutable state, so it is safe to call from several threads at once with independent
-arguments.
-
-Usage Context:
-- called by the engine application services when a request needs mcp stdio session exposes all eight
-  tools
-- used in tests to exercise mcp stdio session exposes all eight tools without the full engine
-
-Panics: `mcp_stdio_session_exposes_all_eight_tools` calls `unwrap`, `expect`, an assertion macro
-only on values whose presence an earlier step already guarantees, so the panic marks a broken
-internal invariant rather than bad input.
-
-Generics: None. No generic parameters.
-Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-Created_on: 19th-Dec-2026
-Created_by: Rusty
-Updated_on: N/A
-Updated_by: N/A
-Reviewed_by: Tyler (Senior Domain Architect)
-Review_date: 19th-Dec-2026
-Domain_expert: Sonny (Domain Expert)
-Related_tickets: N/A
-*/
 #[test]
 fn mcp_stdio_session_exposes_all_eight_tools() {
     let (scratch, root) = sample_repo("mcp");

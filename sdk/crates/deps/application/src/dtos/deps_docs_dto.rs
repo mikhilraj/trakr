@@ -26,8 +26,8 @@ form field by field, without losing information on a round trip.
 Validation Rules: None. `DepsList` performs no validation of its own.
 
 Usage Context:
-- called by the deps presentation layer when a request needs deps list
-- used in tests to exercise deps list without the full engine
+- called by the bridge `Engine` when a request needs deps list
+- not referenced directly by any test
 
 API Stability: `DepsList` is public API of the deps application crate; changing its signature is a
 breaking change for its callers within the workspace.
@@ -79,8 +79,8 @@ impl DepsList {
     memory and compare the result directly.
 
     Usage Context:
-    - called by the deps presentation layer when a request needs to json
-    - used in tests to exercise to json without the full engine
+    - called by the bridge `Engine` when a request needs to json
+    - not referenced directly by any test
 
     Visibility: `DepsList::to_json` is public API of the deps application crate; changing its
     signature is a breaking change for its callers within the workspace.
@@ -137,8 +137,8 @@ form field by field, without losing information on a round trip.
 Validation Rules: None. `DepsDocs` performs no validation of its own.
 
 Usage Context:
-- called by the deps presentation layer when a request needs deps docs
-- used in tests to exercise deps docs without the full engine
+- called by the bridge `Engine` when a request needs deps docs
+- not referenced directly by any test
 
 API Stability: `DepsDocs` is public API of the deps application crate; changing its signature is a
 breaking change for its callers within the workspace.
@@ -197,8 +197,8 @@ impl DepsDocs {
     memory and compare the result directly.
 
     Usage Context:
-    - called by the deps presentation layer when a request needs to json
-    - used in tests to exercise to json without the full engine
+    - called by the bridge `Engine` when a request needs to json
+    - not referenced directly by any test
 
     Visibility: `DepsDocs::to_json` is public API of the deps application crate; changing its
     signature is a breaking change for its callers within the workspace.

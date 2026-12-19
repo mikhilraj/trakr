@@ -9,10 +9,10 @@ in the local index. It sits in the domain layer, which holds pure types and rule
 I/O. This keeps the behaviour of `SourceTree` explicit for every caller in the indexer module.
 
 Business Rules: `SourceTree` keeps the indexer module rules in one place so every caller applies
-them the same way. `SourceTree` stays deterministic for the same inputs so repeated agent requests
-give the same answer. This keeps the behaviour of `SourceTree` explicit for every caller in the
-indexer module. The indexer module walks the workspace, parses supported source files with
-tree-sitter and records their symbols and references in the local index.
+them the same way. `SourceTree` gives the same answer for the same inputs as long as the files,
+stores or processes behind it are unchanged. This keeps the behaviour of `SourceTree` explicit for
+every caller in the indexer module. The indexer module walks the workspace, parses supported source
+files with tree-sitter and records their symbols and references in the local index.
 
 Contract Guarantees:
 - `SourceTree` never returns a value that breaks the invariants of its own type
@@ -20,12 +20,12 @@ Contract Guarantees:
 
 Implementation Responsibilities:
 - `SourceTree` keeps the indexer module rules in one place so every caller applies them the same way
-- `SourceTree` stays deterministic for the same inputs so repeated agent requests give the same
-  answer
+- `SourceTree` gives the same answer for the same inputs as long as the files, stores or processes
+  behind it are unchanged
 
 Usage Context:
 - called by the indexer application services when a request needs source tree
-- used in tests to exercise source tree without the full engine
+- not referenced directly by any test
 
 Methods:
 - `list_files` - list files
@@ -51,18 +51,19 @@ pub trait SourceTree {
     records their symbols and references in the local index. It sits in the domain layer, which
     holds pure types and rules and performs no I/O.
 
-    Algorithm: `SourceTree::list_files` reads its inputs, applies the indexer rules in a fixed order
-    and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `SourceTree::list_files` is a port method whose adapter walks the workspace directory
+    tree, so its result depends on that external state as well as on its arguments.
 
     Business Rules Applied: `SourceTree::list_files` keeps the indexer module rules in one place so
-    every caller applies them the same way. `SourceTree::list_files` stays deterministic for the
-    same inputs so repeated agent requests give the same answer.
+    every caller applies them the same way. `SourceTree::list_files` gives the same answer for the
+    same inputs as long as the external state it reads is unchanged.
 
     Validation Steps: `SourceTree::list_files` performs no runtime validation of its own; the types
     of its inputs already carry every invariant it needs, so invalid values cannot reach it. This
     keeps the behaviour of `SourceTree::list_files` explicit for every caller in the indexer module.
 
-    Side Effects: None. `SourceTree::list_files` is pure.
+    Side Effects: `SourceTree::list_files` is a port method whose adapter walks the workspace
+    directory tree.
 
     Domain Errors:
     - `EngineError` when the input or the underlying resource cannot satisfy the request
@@ -75,19 +76,19 @@ pub trait SourceTree {
     after a successful call the result satisfies the invariants of its type and the inputs are
     unchanged.
 
-    Performance: `SourceTree::list_files` runs in constant time apart from the allocation of the
-    value it returns.
+    Performance: The cost of `SourceTree::list_files` is dominated by I/O: it is a port method whose
+    adapter walks the workspace directory tree.
 
     Thread Safety: `SourceTree::list_files` takes `&self` and does not mutate shared state through
     it, so concurrent calls on a shared reference are as safe as the receiver type allows.
 
     Business Impact: `SourceTree::list_files` keeps the indexer module rules in one place so every
-    caller applies them the same way. `SourceTree::list_files` stays deterministic for the same
-    inputs so repeated agent requests give the same answer.
+    caller applies them the same way. `SourceTree::list_files` gives the same answer for the same
+    inputs as long as the external state it reads is unchanged.
 
     Domain Standards: `SourceTree::list_files` keeps the indexer module rules in one place so every
-    caller applies them the same way. `SourceTree::list_files` stays deterministic for the same
-    inputs so repeated agent requests give the same answer.
+    caller applies them the same way. `SourceTree::list_files` gives the same answer for the same
+    inputs as long as the external state it reads is unchanged.
 
     Parameters: None. `SourceTree::list_files` takes no arguments besides the `&self` receiver.
 
@@ -115,18 +116,19 @@ pub trait SourceTree {
     and references in the local index. It sits in the domain layer, which holds pure types and rules
     and performs no I/O.
 
-    Algorithm: `SourceTree::read` reads its inputs, applies the indexer rules in a fixed order and
-    returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `SourceTree::read` is a port method whose adapter reads a file under the workspace
+    root, so its result depends on that external state as well as on its arguments.
 
     Business Rules Applied: `SourceTree::read` keeps the indexer module rules in one place so every
-    caller applies them the same way. `SourceTree::read` stays deterministic for the same inputs so
-    repeated agent requests give the same answer.
+    caller applies them the same way. `SourceTree::read` gives the same answer for the same inputs
+    as long as the external state it reads is unchanged.
 
     Validation Steps: `SourceTree::read` performs no runtime validation of its own; the types of its
     inputs already carry every invariant it needs, so invalid values cannot reach it. This keeps the
     behaviour of `SourceTree::read` explicit for every caller in the indexer module.
 
-    Side Effects: None. `SourceTree::read` is pure.
+    Side Effects: `SourceTree::read` is a port method whose adapter reads a file under the workspace
+    root.
 
     Domain Errors:
     - `EngineError` when the input or the underlying resource cannot satisfy the request
@@ -137,19 +139,19 @@ pub trait SourceTree {
     Post-conditions: Before the call the inputs of `SourceTree::read` are well-typed values; after a
     successful call the result satisfies the invariants of its type and the inputs are unchanged.
 
-    Performance: `SourceTree::read` runs in constant time apart from the allocation of the value it
-    returns.
+    Performance: The cost of `SourceTree::read` is dominated by I/O: it is a port method whose
+    adapter reads a file under the workspace root.
 
     Thread Safety: `SourceTree::read` takes `&self` and does not mutate shared state through it, so
     concurrent calls on a shared reference are as safe as the receiver type allows.
 
     Business Impact: `SourceTree::read` keeps the indexer module rules in one place so every caller
-    applies them the same way. `SourceTree::read` stays deterministic for the same inputs so
-    repeated agent requests give the same answer.
+    applies them the same way. `SourceTree::read` gives the same answer for the same inputs as long
+    as the external state it reads is unchanged.
 
     Domain Standards: `SourceTree::read` keeps the indexer module rules in one place so every caller
-    applies them the same way. `SourceTree::read` stays deterministic for the same inputs so
-    repeated agent requests give the same answer.
+    applies them the same way. `SourceTree::read` gives the same answer for the same inputs as long
+    as the external state it reads is unchanged.
 
     Parameters:
     - `path` - the path of type `&str`, borrowed for the duration of the call; `SourceTree::read`

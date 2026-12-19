@@ -15,8 +15,8 @@ Implements:
 - `SqliteIndexRepository` - the sqlite index repository item
 - `open` - the open item
 
-Data Mapping: `sqlite_index_repository` maps between the in-memory domain values and their stored or
-wire form field by field, without losing information on a round trip.
+Data Mapping: `sqlite_index_repository` derives its result from its inputs; it does not convert
+between a stored or wire form and domain values.
 
 Contents:
 - `sqlite_error` - the sqlite error item
@@ -25,14 +25,14 @@ Contents:
 - `SqliteIndexRepository` - the sqlite index repository item
 - `open` - the open item
 
-Performance Considerations: `sqlite_index_repository` runs in constant time apart from the
-allocation of the value it returns.
+Performance Considerations: The cost of each item in `sqlite_index_repository` is stated on that
+item.
 
 Error Handling: `sqlite_index_repository` itself has no failure mode; the operations that use it
 return `Result` values with the engine error codes.
 
-Transaction Management: `sqlite_index_repository` opens no transaction; it performs no persistence
-of its own and works on values already loaded.
+Transaction Management: `sqlite_index_repository` opens no transaction itself; the repositories
+behind its ports own any transaction.
 
 Thread Safety: The module declares items only and owns no global state, so importing it from several
 threads is safe; each item states its own sharing rules.

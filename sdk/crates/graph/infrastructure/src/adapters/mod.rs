@@ -19,14 +19,13 @@ Contents:
 - `GitDiffAdapter` - the git diff adapter item
 - `new` - the new item
 
-Performance Considerations: `git_diff_adapter` runs in constant time apart from the allocation of
-the value it returns.
+Performance Considerations: The cost of each item in `git_diff_adapter` is stated on that item.
 
 Error Handling: `git_diff_adapter` itself has no failure mode; the operations that use it return
 `Result` values with the engine error codes.
 
-Serialization Strategy: `git_diff_adapter` maps between the in-memory domain values and their stored
-or wire form field by field, without losing information on a round trip.
+Serialization Strategy: `git_diff_adapter` derives its result from its inputs; it does not convert
+between a stored or wire form and domain values.
 
 Authentication & Security: `git_diff_adapter` works on local workspace data only, sends nothing over
 the network and stores no secrets.

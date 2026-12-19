@@ -23,33 +23,32 @@ use indexer_infrastructure::{FsSourceTreeAdapter, SqliteIndexRepository, TreeSit
 use shared_api_domain::identity::PRODUCT_NAME;
 
 /*
-Purpose: How agent hosts start this binary as an MCP server for `root`. It belongs to the the engine
-module, which is the composition root that wires the infrastructure adapters into the application
-services and starts the presentation layer. It sits in the composition root, which owns wiring and
-process start-up.
+Purpose: Describes how agent hosts start this binary as an MCP server for `root`: the server name,
+the command and its arguments. The host setup service writes this description into each agent
+host's config file. It sits in the composition root, which owns wiring and process start-up.
 
 Parameters:
-- `root` - the root of type `&Path`, borrowed for the duration of the call
+- `root` - the repository root the launched server will serve
 
-Transformation Logic: `server_launch` maps between the in-memory domain values and their stored or
-wire form field by field, without losing information on a round trip. This keeps the behaviour of
-`server_launch` explicit for every caller in the composition-root module.
+Transformation Logic: `server_launch` takes the path of the running executable (falling back to the
+product name when the path cannot be read) as the command, and builds the argument list
+`mcp --root <root>` from `root`.
 
-Return Value: `ServerLaunch`, owned by the caller. The caller owns the returned value and may keep
-it after `server_launch` ends. No partially built value is ever returned.
+Return Value: `ServerLaunch`, owned by the caller, holding the product name as the server name, the
+command (the executable path or the product name) and the arguments `mcp --root <root>`.
 
-Error Handling: `server_launch` has no failure path that returns an error; inputs that cannot be
-handled fall back to a well-defined default value. This keeps the behaviour of `server_launch`
-explicit for every caller in the composition-root module.
+Error Handling: `server_launch` returns no error; when the executable path cannot be read it falls
+back to the product name, which a host resolves through `PATH`.
 
-Side Effects: None. `server_launch` is pure.
+Side Effects: `server_launch` reads the path of the running executable through
+`std::env::current_exe`; it writes nothing.
 
 Thread Safety: `server_launch` is a free function that keeps no global or static mutable state, so
-it is safe to call from several threads at once with independent arguments.
+it is safe to call from several threads at once.
 
 Usage Context:
-- called by the engine application services when a request needs server launch
-- used in tests to exercise server launch without the full engine
+- called by `build_engine` to tell the host setup service how hosts should start this binary
+- exercised end to end by `sdk/tests/e2e.rs` through the `connect` command
 
 Panics: None. `server_launch` does not panic.
 
@@ -81,31 +80,33 @@ fn server_launch(root: &Path) -> ServerLaunch {
 }
 
 /*
-Purpose: The function `build_engine` builds engine. It belongs to the composition-root module, which is the
-composition root that wires the infrastructure adapters into the application services and starts the
-presentation layer. It sits in the composition root, which owns wiring and process start-up.
+Purpose: Builds the engine for one repository root by constructing every infrastructure adapter and
+handing it to the application service that owns its port, so the presentation layer only ever sees
+the finished `Engine`. It sits in the composition root, which owns wiring and process start-up.
 
 Parameters:
-- `root` - the root of type `&Path`, borrowed for the duration of the call
+- `root` - the repository root every adapter is bound to
 
-Transformation Logic: `build_engine` maps between the in-memory domain values and their stored or
-wire form field by field, without losing information on a round trip. This keeps the behaviour of
-`build_engine` explicit for every caller in the composition-root module.
+Transformation Logic: `build_engine` reads the user's home directory from `HOME` (or `USERPROFILE`),
+opens the SQLite repositories under `root`, creates the filesystem, git, tree-sitter and dependency
+adapters, and assembles them into `EngineParts` for `Engine::new`.
 
-Return Value: `Result<Engine, EngineError>`, carrying `Engine` on success or `EngineError` when the
-operation is refused. The caller owns the returned value and may keep it after `build_engine` ends.
+Return Value: `Result<Engine, EngineError>`, carrying the ready engine on success or the error of
+the first repository that could not be opened.
 
-Error Handling: `build_engine` reports every failure as `EngineError` inside the returned `Result`
-and never panics on bad input; callers match on the error code to decide how to recover.
+Error Handling: `build_engine` propagates the `EngineError` of the first SQLite repository that
+cannot be opened with `?`; no adapter is retried, and the other adapters cannot fail at
+construction.
 
-Side Effects: None. `build_engine` is pure.
+Side Effects: `build_engine` reads the `HOME` or `USERPROFILE` environment variable and creates or
+opens the local SQLite databases under `root`.
 
-Thread Safety: `build_engine` is a free function that keeps no global or static mutable state, so it
-is safe to call from several threads at once with independent arguments.
+Thread Safety: `build_engine` is a free function that keeps no global or static mutable state; each
+call builds an independent engine.
 
 Usage Context:
-- called by the engine application services when a request needs build engine
-- used in tests to exercise build engine without the full engine
+- passed by `main` to `bridge_presentation::run` as the engine factory
+- exercised end to end by `sdk/tests/e2e.rs`, which runs the built binary
 
 Panics: None. `build_engine` does not panic.
 

@@ -23,8 +23,8 @@ command-line interface and the stdio MCP server.
 Foreign Name: `EngineFactory` is plain Rust with no platform-specific code and no foreign interface;
 it behaves the same on every supported operating system.
 
-Lifting & Lowering: `EngineFactory` maps between the in-memory domain values and their stored or
-wire form field by field, without losing information on a round trip.
+Lifting & Lowering: `EngineFactory` derives its result from its inputs; it does not convert between
+a stored or wire form and domain values.
 
 Facade & Runtime: `EngineFactory` has the facade & runtime expected of the bridge presentation layer
 and adds no special behaviour of its own.
@@ -38,8 +38,8 @@ Error Handling: `EngineFactory` itself has no failure mode; the operations that 
 Panic Safety: `EngineFactory` contains no `unwrap`, `expect` or panicking macro, so it cannot panic
 on any input; a panic in a caller leaves this value in a consistent state.
 
-Performance Considerations: `EngineFactory` runs in constant time apart from the allocation of the
-value it returns.
+Performance Considerations: Building or reading a `EngineFactory` value costs no more than its
+fields; the cost of each method is stated on that method.
 
 Thread Safety: `EngineFactory` holds plain owned data with no interior mutability, so it is `Send`
 and `Sync` whenever its fields are and can be shared by reference safely.
@@ -48,8 +48,8 @@ Testing Support: `EngineFactory` needs no live service to test; tests build its 
 compare the result directly.
 
 Usage Context:
-- called by the bridge application services when a request needs engine factory
-- used in tests to exercise engine factory without the full engine
+- called by the CLI and MCP entry points of this crate when a request needs engine factory
+- not referenced directly by any test
 
 Fields Overview:
 - `EngineFactory` - the only item this section concerns
@@ -109,8 +109,8 @@ interface and the stdio MCP server.
 Foreign Name: `Parsed` is plain Rust with no platform-specific code and no foreign interface; it
 behaves the same on every supported operating system.
 
-Lifting & Lowering: `Parsed` maps between the in-memory domain values and their stored or wire form
-field by field, without losing information on a round trip.
+Lifting & Lowering: `Parsed` derives its result from its inputs; it does not convert between a
+stored or wire form and domain values.
 
 Facade & Runtime: `Parsed` has the facade & runtime expected of the bridge presentation layer and
 adds no special behaviour of its own.
@@ -126,8 +126,8 @@ values with the engine error codes.
 Panic Safety: `Parsed` contains no `unwrap`, `expect` or panicking macro, so it cannot panic on any
 input; a panic in a caller leaves this value in a consistent state.
 
-Performance Considerations: `Parsed` runs in constant time apart from the allocation of the value it
-returns.
+Performance Considerations: Building or reading a `Parsed` value costs no more than its fields; the
+cost of each method is stated on that method.
 
 Thread Safety: `Parsed` holds plain owned data with no interior mutability, so it is `Send` and
 `Sync` whenever its fields are and can be shared by reference safely.
@@ -136,8 +136,8 @@ Testing Support: `Parsed` needs no live service to test; tests build its inputs 
 compare the result directly.
 
 Usage Context:
-- called by the bridge application services when a request needs parsed
-- used in tests to exercise parsed without the full engine
+- called by the CLI and MCP entry points of this crate when a request needs parsed
+- not referenced directly by any test
 
 Fields Overview:
 - `command` - the command, stored as `String`
@@ -180,9 +180,9 @@ impl Parsed {
     Parameters:
     - `name` - the name of type `&str`, borrowed for the duration of the call
 
-    Lifting & Lowering: `Parsed::opt` maps between the in-memory domain values and their stored or
-    wire form field by field, without losing information on a round trip. This keeps the behaviour
-    of `Parsed::opt` explicit for every caller in the bridge module.
+    Lifting & Lowering: `Parsed::opt` derives its result from its inputs; it does not convert
+    between a stored or wire form and domain values. This keeps the behaviour of `Parsed::opt`
+    explicit for every caller in the bridge module.
 
     Delegation: `Parsed::opt` reads its inputs, applies the bridge rules in a fixed order and
     returns the first decisive result, so the outcome depends only on the inputs.
@@ -255,9 +255,9 @@ impl Parsed {
     Parameters:
     - `name` - the name of type `&str`, borrowed for the duration of the call
 
-    Lifting & Lowering: `Parsed::opts` maps between the in-memory domain values and their stored or
-    wire form field by field, without losing information on a round trip. This keeps the behaviour
-    of `Parsed::opts` explicit for every caller in the bridge module.
+    Lifting & Lowering: `Parsed::opts` derives its result from its inputs; it does not convert
+    between a stored or wire form and domain values. This keeps the behaviour of `Parsed::opts`
+    explicit for every caller in the bridge module.
 
     Delegation: `Parsed::opts` reads its inputs, applies the bridge rules in a fixed order and
     returns the first decisive result, so the outcome depends only on the inputs.
@@ -330,9 +330,9 @@ impl Parsed {
     Parameters:
     - `name` - the name of type `&str`, borrowed for the duration of the call
 
-    Lifting & Lowering: `Parsed::flag` maps between the in-memory domain values and their stored or
-    wire form field by field, without losing information on a round trip. This keeps the behaviour
-    of `Parsed::flag` explicit for every caller in the bridge module.
+    Lifting & Lowering: `Parsed::flag` derives its result from its inputs; it does not convert
+    between a stored or wire form and domain values. This keeps the behaviour of `Parsed::flag`
+    explicit for every caller in the bridge module.
 
     Delegation: `Parsed::flag` reads its inputs, applies the bridge rules in a fixed order and
     returns the first decisive result, so the outcome depends only on the inputs.
@@ -401,9 +401,9 @@ impl Parsed {
     Parameters:
     - `name` - the name of type `&str`, borrowed for the duration of the call
 
-    Lifting & Lowering: `Parsed::number` maps between the in-memory domain values and their stored
-    or wire form field by field, without losing information on a round trip. This keeps the
-    behaviour of `Parsed::number` explicit for every caller in the bridge module.
+    Lifting & Lowering: `Parsed::number` derives its result from its inputs; it does not convert
+    between a stored or wire form and domain values. This keeps the behaviour of `Parsed::number`
+    explicit for every caller in the bridge module.
 
     Delegation: `Parsed::number` reads its inputs, applies the bridge rules in a fixed order and
     returns the first decisive result, so the outcome depends only on the inputs.
@@ -625,7 +625,7 @@ Panic Safety: `resolve_root` contains no `unwrap`, `expect` or panicking macro, 
 on any input; a panic in a caller leaves this value in a consistent state.
 
 Status Codes:
-- `the crate error type` propagated from a fallible call inside the body with the `?` operator
+- `std::io::Error` propagated from a fallible call inside the body with the `?` operator
 
 ABI Version: `resolve_root` is crate-internal API of the bridge presentation crate; changing its
 signature is a breaking change for its callers within the workspace.
@@ -638,8 +638,8 @@ agents through the command-line interface and the stdio MCP server.
 Parameters:
 - `explicit` - the explicit of type `Option<&str>`, taken by value
 
-Return Value: `io::Result<PathBuf>`, carrying `PathBuf` on success or `the crate error type` when
-the operation is refused.
+Return Value: `io::Result<PathBuf>`, carrying `PathBuf` on success or `std::io::Error` when the
+operation is refused.
 
 Side Effects: `resolve_root` touches the filesystem under the workspace or cache root. This keeps
 the behaviour of `resolve_root` explicit for every caller in the bridge module.
@@ -656,7 +656,7 @@ Safety: `resolve_root` uses no `unsafe` code, so memory safety follows from the 
 alone. This keeps the behaviour of `resolve_root` explicit for every caller in the bridge module.
 
 Errors:
-- `the crate error type` propagated from a fallible call inside the body with the `?` operator
+- `std::io::Error` propagated from a fallible call inside the body with the `?` operator
 
 Created_on: 19th-Dec-2026
 Created_by: Rusty
@@ -726,8 +726,9 @@ Return Value: `i32`, owned by the caller. The caller owns the returned value and
 Side Effects: `run` writes to an output stream supplied by the caller. This keeps the behaviour of
 `run` explicit for every caller in the bridge module.
 
-Performance Characteristics: `run` runs in constant time apart from the allocation of the value it
-returns. No background threads or caches are created by this item.
+Performance Characteristics: The cost of `run` is dominated by I/O: it builds the engine, which
+opens the local stores, and writes to standard output and standard error. No background threads or
+caches are created by this item.
 
 Panics: None. `run` does not panic.
 
@@ -1218,7 +1219,7 @@ Panic Safety: `read_text` contains no `unwrap`, `expect` or panicking macro, so 
 any input; a panic in a caller leaves this value in a consistent state.
 
 Status Codes:
-- `the crate error type` propagated from a fallible call inside the body with the `?` operator
+- `std::io::Error` propagated from a fallible call inside the body with the `?` operator
 
 ABI Version: `read_text` is crate-internal API of the bridge presentation crate; changing its
 signature is a breaking change for its callers within the workspace.
@@ -1232,8 +1233,8 @@ Parameters:
 - `file` - the file of type `Option<&str>`, taken by value
 - `stdin` - the stdin of type `bool`, taken by value
 
-Return Value: `io::Result<Option<String>>`, carrying `Option<String>` on success or `the crate error
-type` when the operation is refused.
+Return Value: `io::Result<Option<String>>`, carrying `Option<String>` on success or `std::io::Error`
+when the operation is refused.
 
 Side Effects: `read_text` touches the filesystem under the workspace or cache root. This keeps the
 behaviour of `read_text` explicit for every caller in the bridge module.
@@ -1250,7 +1251,7 @@ Safety: `read_text` uses no `unsafe` code, so memory safety follows from the bor
 This keeps the behaviour of `read_text` explicit for every caller in the bridge module.
 
 Errors:
-- `the crate error type` propagated from a fallible call inside the body with the `?` operator
+- `std::io::Error` propagated from a fallible call inside the body with the `?` operator
 
 Created_on: 19th-Dec-2026
 Created_by: Rusty

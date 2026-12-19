@@ -1,9 +1,9 @@
 /*
 Purpose: The `sqlite_fold_repository` module holds `SqliteFoldRepository`, `open`. It belongs to the
-folder module, which folds source files into token-budgeted outlines that an agent can expand back
-to the exact original text. It sits in the infrastructure layer, which implements domain ports
-against SQLite, the filesystem, tree-sitter and git. It exports `SqliteFoldRepository`, `open`. This
-keeps the behaviour of `sqlite_fold_repository` explicit for every caller in the folder module.
+folder module, which folds source files into byte-budgeted outlines that an agent can expand back to
+the exact original text. It sits in the infrastructure layer, which implements domain ports against
+SQLite, the filesystem, tree-sitter and git. It exports `SqliteFoldRepository`, `open`. This keeps
+the behaviour of `sqlite_fold_repository` explicit for every caller in the folder module.
 
 Database Technology: `sqlite_fold_repository` has the database technology expected of the folder
 infrastructure layer and adds no special behaviour of its own.
@@ -12,21 +12,21 @@ Implements:
 - `SqliteFoldRepository` - the sqlite fold repository item
 - `open` - the open item
 
-Data Mapping: `sqlite_fold_repository` maps between the in-memory domain values and their stored or
-wire form field by field, without losing information on a round trip.
+Data Mapping: `sqlite_fold_repository` derives its result from its inputs; it does not convert
+between a stored or wire form and domain values.
 
 Contents:
 - `SqliteFoldRepository` - the sqlite fold repository item
 - `open` - the open item
 
-Performance Considerations: `sqlite_fold_repository` runs in constant time apart from the allocation
-of the value it returns.
+Performance Considerations: The cost of each item in `sqlite_fold_repository` is stated on that
+item.
 
 Error Handling: `sqlite_fold_repository` itself has no failure mode; the operations that use it
 return `Result` values with the engine error codes.
 
-Transaction Management: `sqlite_fold_repository` opens no transaction; it performs no persistence of
-its own and works on values already loaded.
+Transaction Management: `sqlite_fold_repository` opens no transaction itself; the repositories
+behind its ports own any transaction.
 
 Thread Safety: The module declares items only and owns no global state, so importing it from several
 threads is safe; each item states its own sharing rules.

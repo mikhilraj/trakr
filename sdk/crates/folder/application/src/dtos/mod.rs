@@ -3,7 +3,7 @@ Module Title: Folder Application Fold Result Dto
 
 Module Description: The `fold_result_dto` module holds `fold_outcome_json`, `ExpandedRegion`,
 `ExpandResult`, `to_json`. It belongs to the folder module, which folds source files into
-token-budgeted outlines that an agent can expand back to the exact original text.
+byte-budgeted outlines that an agent can expand back to the exact original text.
 
 DTOs Provided:
 - `fold_outcome_json` - the fold outcome json item

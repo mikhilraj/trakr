@@ -20,9 +20,9 @@ Facade Companion: `engine_application_service` has the facade companion expected
 application layer and adds no special behaviour of its own. This keeps the behaviour of
 `engine_application_service` explicit for every caller in the bridge module.
 
-Domain Coordination: `engine_application_service` reads its inputs, applies the bridge rules in a
-fixed order and returns the first decisive result, so the outcome depends only on the inputs. This
-keeps the behaviour of `engine_application_service` explicit for every caller in the bridge module.
+Domain Coordination: `engine_application_service` combines its inputs with the state read through
+its ports or handles, so results depend on that state as well as on the inputs. This keeps the
+behaviour of `engine_application_service` explicit for every caller in the bridge module.
 
 Infrastructure Orchestration:
 - `engine_application_service` gathers the engine application service items of the bridge
@@ -30,27 +30,27 @@ Infrastructure Orchestration:
 - `engine_application_service` keeps each engine application service item in its own file so every
   item has one home
 
-Transaction Management: `engine_application_service` opens no transaction; it performs no
-persistence of its own and works on values already loaded. This keeps the behaviour of
-`engine_application_service` explicit for every caller in the bridge module.
+Transaction Management: `engine_application_service` opens no transaction itself; the repositories
+behind its ports own any transaction. This keeps the behaviour of `engine_application_service`
+explicit for every caller in the bridge module.
 
 Error Handling Strategy: `engine_application_service` itself has no failure mode; the operations
 that use it return `Result` values with the engine error codes. This keeps the behaviour of
 `engine_application_service` explicit for every caller in the bridge module.
 
-Input/Output Transformation: `engine_application_service` maps between the in-memory domain values
-and their stored or wire form field by field, without losing information on a round trip.
+Input/Output Transformation: `engine_application_service` derives its result from its inputs; it
+does not convert between a stored or wire form and domain values.
 
 Thread Safety: The module declares items only and owns no global state, so importing it from several
 threads is safe; each item states its own sharing rules.
 
-Testing Support: `engine_application_service` needs no live service to test; tests build its inputs
-in memory and compare the result directly. This keeps the behaviour of `engine_application_service`
-explicit for every caller in the bridge module.
+Testing Support: `engine_application_service` needs no network service; tests drive it against a
+temporary directory or in-memory port implementations. This keeps the behaviour of
+`engine_application_service` explicit for every caller in the bridge module.
 
-Performance Characteristics: `engine_application_service` runs in constant time apart from the
-allocation of the value it returns. No background threads or caches are created by this item. This
-keeps the behaviour of `engine_application_service` explicit for every caller in the bridge module.
+Performance Characteristics: The cost of each item in `engine_application_service` is stated on that
+item. No background threads or caches are created by this item. This keeps the behaviour of
+`engine_application_service` explicit for every caller in the bridge module.
 
 Architecture Layer: Application layer
 Bounded Context: Bridge context
@@ -96,10 +96,9 @@ Facade Companion: `host_setup_application_service` has the facade companion expe
 application layer and adds no special behaviour of its own. This keeps the behaviour of
 `host_setup_application_service` explicit for every caller in the bridge module.
 
-Domain Coordination: `host_setup_application_service` reads its inputs, applies the bridge rules in
-a fixed order and returns the first decisive result, so the outcome depends only on the inputs. This
-keeps the behaviour of `host_setup_application_service` explicit for every caller in the bridge
-module.
+Domain Coordination: `host_setup_application_service` combines its inputs with the state read
+through its ports or handles, so results depend on that state as well as on the inputs. This keeps
+the behaviour of `host_setup_application_service` explicit for every caller in the bridge module.
 
 Infrastructure Orchestration:
 - `host_setup_application_service` gathers the host setup application service items of the bridge
@@ -107,28 +106,27 @@ Infrastructure Orchestration:
 - `host_setup_application_service` keeps each host setup application service item in its own file so
   every item has one home
 
-Transaction Management: `host_setup_application_service` opens no transaction; it performs no
-persistence of its own and works on values already loaded. This keeps the behaviour of
+Transaction Management: `host_setup_application_service` opens no transaction itself; the
+repositories behind its ports own any transaction. This keeps the behaviour of
 `host_setup_application_service` explicit for every caller in the bridge module.
 
 Error Handling Strategy: `host_setup_application_service` itself has no failure mode; the operations
 that use it return `Result` values with the engine error codes. This keeps the behaviour of
 `host_setup_application_service` explicit for every caller in the bridge module.
 
-Input/Output Transformation: `host_setup_application_service` maps between the in-memory domain
-values and their stored or wire form field by field, without losing information on a round trip.
+Input/Output Transformation: `host_setup_application_service` derives its result from its inputs; it
+does not convert between a stored or wire form and domain values.
 
 Thread Safety: The module declares items only and owns no global state, so importing it from several
 threads is safe; each item states its own sharing rules.
 
-Testing Support: `host_setup_application_service` needs no live service to test; tests build its
-inputs in memory and compare the result directly. This keeps the behaviour of
+Testing Support: `host_setup_application_service` needs no network service; tests drive it against a
+temporary directory or in-memory port implementations. This keeps the behaviour of
 `host_setup_application_service` explicit for every caller in the bridge module.
 
-Performance Characteristics: `host_setup_application_service` runs in constant time apart from the
-allocation of the value it returns. No background threads or caches are created by this item. This
-keeps the behaviour of `host_setup_application_service` explicit for every caller in the bridge
-module.
+Performance Characteristics: The cost of each item in `host_setup_application_service` is stated on
+that item. No background threads or caches are created by this item. This keeps the behaviour of
+`host_setup_application_service` explicit for every caller in the bridge module.
 
 Architecture Layer: Application layer
 Bounded Context: Bridge context
@@ -170,9 +168,9 @@ Facade Companion: `spill_application_service` has the facade companion expected 
 application layer and adds no special behaviour of its own. This keeps the behaviour of
 `spill_application_service` explicit for every caller in the bridge module.
 
-Domain Coordination: `spill_application_service` reads its inputs, applies the bridge rules in a
-fixed order and returns the first decisive result, so the outcome depends only on the inputs. This
-keeps the behaviour of `spill_application_service` explicit for every caller in the bridge module.
+Domain Coordination: `spill_application_service` combines its inputs with the state read through its
+ports or handles, so results depend on that state as well as on the inputs. This keeps the behaviour
+of `spill_application_service` explicit for every caller in the bridge module.
 
 Infrastructure Orchestration:
 - `spill_application_service` gathers the spill application service items of the bridge application
@@ -180,27 +178,27 @@ Infrastructure Orchestration:
 - `spill_application_service` keeps each spill application service item in its own file so every
   item has one home
 
-Transaction Management: `spill_application_service` opens no transaction; it performs no persistence
-of its own and works on values already loaded. This keeps the behaviour of
-`spill_application_service` explicit for every caller in the bridge module.
+Transaction Management: `spill_application_service` opens no transaction itself; the repositories
+behind its ports own any transaction. This keeps the behaviour of `spill_application_service`
+explicit for every caller in the bridge module.
 
 Error Handling Strategy: `spill_application_service` itself has no failure mode; the operations that
 use it return `Result` values with the engine error codes. This keeps the behaviour of
 `spill_application_service` explicit for every caller in the bridge module.
 
-Input/Output Transformation: `spill_application_service` maps between the in-memory domain values
-and their stored or wire form field by field, without losing information on a round trip.
+Input/Output Transformation: `spill_application_service` derives its result from its inputs; it does
+not convert between a stored or wire form and domain values.
 
 Thread Safety: The module declares items only and owns no global state, so importing it from several
 threads is safe; each item states its own sharing rules.
 
-Testing Support: `spill_application_service` needs no live service to test; tests build its inputs
-in memory and compare the result directly. This keeps the behaviour of `spill_application_service`
-explicit for every caller in the bridge module.
+Testing Support: `spill_application_service` needs no network service; tests drive it against a
+temporary directory or in-memory port implementations. This keeps the behaviour of
+`spill_application_service` explicit for every caller in the bridge module.
 
-Performance Characteristics: `spill_application_service` runs in constant time apart from the
-allocation of the value it returns. No background threads or caches are created by this item. This
-keeps the behaviour of `spill_application_service` explicit for every caller in the bridge module.
+Performance Characteristics: The cost of each item in `spill_application_service` is stated on that
+item. No background threads or caches are created by this item. This keeps the behaviour of
+`spill_application_service` explicit for every caller in the bridge module.
 
 Architecture Layer: Application layer
 Bounded Context: Bridge context

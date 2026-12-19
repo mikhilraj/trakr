@@ -2,10 +2,10 @@ use shared_api_domain::{ByteSpan, SymbolKind};
 
 /*
 Purpose: A definition the planner may keep or fold. It belongs to the folder module, which folds
-source files into token-budgeted outlines that an agent can expand back to the exact original text.
+source files into byte-budgeted outlines that an agent can expand back to the exact original text.
 It sits in the domain layer, which holds pure types and rules and performs no I/O. This keeps the
 behaviour of `FoldRegion` explicit for every caller in the folder module. The folder module folds
-source files into token-budgeted outlines that an agent can expand back to the exact original text.
+source files into byte-budgeted outlines that an agent can expand back to the exact original text.
 
 Immutability: `FoldRegion` hands out owned values or shared borrows only; no setter mutates a stored
 value after construction, and two values with equal fields compare equal.

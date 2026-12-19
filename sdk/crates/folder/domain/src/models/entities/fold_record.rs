@@ -2,10 +2,10 @@ use shared_api_domain::{ByteSpan, ContentHash};
 
 /*
 Purpose: A persisted fold - enough to restore the original bytes and to detect staleness. It belongs
-to the folder module, which folds source files into token-budgeted outlines that an agent can expand
+to the folder module, which folds source files into byte-budgeted outlines that an agent can expand
 back to the exact original text. It sits in the domain layer, which holds pure types and rules and
 performs no I/O. This keeps the behaviour of `FoldRecord` explicit for every caller in the folder
-module. The folder module folds source files into token-budgeted outlines that an agent can expand
+module. The folder module folds source files into byte-budgeted outlines that an agent can expand
 back to the exact original text.
 
 Identity: `FoldRecord` hands out owned values or shared borrows only; no setter mutates a stored
@@ -73,7 +73,7 @@ pub struct FoldRecord {
 impl FoldRecord {
     /*
     Purpose: The method `FoldRecord::lines` returns the lines. It belongs to the folder module,
-    which folds source files into token-budgeted outlines that an agent can expand back to the exact
+    which folds source files into byte-budgeted outlines that an agent can expand back to the exact
     original text. It sits in the domain layer, which holds pure types and rules and performs no
     I/O.
 

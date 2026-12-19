@@ -59,14 +59,14 @@ impl SqliteGraphRepository {
     in the infrastructure layer, which implements domain ports against SQLite, the filesystem,
     tree-sitter and git.
 
-    Algorithm: `SqliteGraphRepository::open` reads its inputs, applies the graph rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `SqliteGraphRepository::open` creates the cache directory and opens or creates the
+    local SQLite database, so its result depends on that external state as well as on its arguments.
 
     Database Operations:
     - `SqliteGraphRepository::open` reads or writes rows in the local SQLite index
 
-    Data Mapping: `SqliteGraphRepository::open` maps between the in-memory domain values and their
-    stored or wire form field by field, without losing information on a round trip.
+    Data Mapping: `SqliteGraphRepository::open` derives its result from its inputs and the external
+    state it reads; it does not convert between a stored or wire form and domain values.
 
     Validation Steps:
     - `SqliteGraphRepository::open` performs no runtime validation; typed inputs carry every
@@ -131,8 +131,8 @@ impl GraphRepository for SqliteGraphRepository {
     powers the ranked repo map and change impact reports. It sits in the infrastructure layer, which
     implements domain ports against SQLite, the filesystem, tree-sitter and git.
 
-    Algorithm: `SqliteGraphRepository::load` reads its inputs, applies the graph rules in a fixed
-    order and returns the first decisive result, so the outcome depends only on the inputs.
+    Algorithm: `SqliteGraphRepository::load` reads rows from the local SQLite database, so its
+    result depends on that external state as well as on its arguments.
 
     Database Operations:
     - `SqliteGraphRepository::load` reads or writes rows in the local SQLite index

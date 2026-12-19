@@ -225,25 +225,23 @@ pub fn render_api_docs(
 }
 
 /*
-Module Title: Deps Domain Tests
+Module Title: Unit Tests of `api_docs.rs`
 
-Module Description: The `tests` module holds `item`,
-`ranks_query_matches_first_and_respects_budget`. It belongs to the deps module, which resolves
-lockfile-exact dependency versions and serves their documentation from local package caches without
-network access. It sits in the domain layer, which holds pure types and rules and performs no I/O.
+Module Description: The `tests` module holds the unit tests of `api_docs.rs`:
+`ranks_query_matches_first_and_respects_budget`. It is compiled only under `cfg(test)`, so it is not
+part of the built library, and it reaches the private items of the file through `use super::*`.
+Following the [test_code] rule, the test functions inside it carry no item comments; their names say
+what they check. The tests build every value they need in memory, call the items under test directly
+and compare the results with assertions, so a failure points at the exact item and input that broke.
 
 Domain Responsibility:
-- `tests` gathers the tests items of the deps domain crate under one path
-- `tests` keeps each tests item in its own file so every item has one home
+- `ranks_query_matches_first_and_respects_budget` - a unit test of `api_docs.rs`
 
 Key Aggregates:
-- `item` - the item item
-- `ranks_query_matches_first_and_respects_budget` - the ranks query matches first and respects
-  budget item
+- `ranks_query_matches_first_and_respects_budget` - a unit test of `api_docs.rs`
 
 Business Rules:
-- items under `tests` depend only on the layers below the domain layer
-- each file under `tests` holds one primary item named after the file
+- `ranks_query_matches_first_and_respects_budget` - a unit test of `api_docs.rs`
 
 Architecture Layer: Domain layer
 Bounded Context: Deps context
@@ -263,40 +261,6 @@ mod tests {
     use super::*;
     use shared_api_domain::Ecosystem;
 
-    /*
-    Purpose: Test `item` checks that item. It belongs to the deps module, which resolves
-    lockfile-exact dependency versions and serves their documentation from local package caches
-    without network access. It sits in the domain layer, which holds pure types and rules and
-    performs no I/O.
-
-    Business Rules Applied:
-    - `item` keeps the deps module rules in one place so every caller applies them the same way
-    - `item` stays deterministic for the same inputs so repeated agent requests give the same answer
-
-    Validation Steps: None. `item` relies on types that are already validated.
-
-    Domain Errors: None. `item` is infallible and returns no `Result`.
-
-    Parameters:
-    - `path` - the path of type `&str`, borrowed for the duration of the call
-    - `name` - the name of type `&str`, borrowed for the duration of the call
-    - `doc` - the doc of type `&str`, borrowed for the duration of the call
-
-    Returns: `ApiItem`, owned by the caller. The caller owns the returned value and may keep it
-    after `item` ends.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     fn item(path: &str, name: &str, doc: &str) -> ApiItem {
         ApiItem {
             path: path.into(),
@@ -308,41 +272,6 @@ mod tests {
         }
     }
 
-    /*
-    Purpose: Test `ranks_query_matches_first_and_respects_budget` checks that ranks query matches
-    first and respects budget. It belongs to the deps module, which resolves lockfile-exact
-    dependency versions and serves their documentation from local package caches without network
-    access. It sits in the domain layer, which holds pure types and rules and performs no I/O.
-
-    Business Rules Applied:
-    - `ranks_query_matches_first_and_respects_budget` keeps the deps module rules in one place so
-      every caller applies them the same way
-    - `ranks_query_matches_first_and_respects_budget` stays deterministic for the same inputs so
-      repeated agent requests give the same answer
-
-    Validation Steps: None. `ranks_query_matches_first_and_respects_budget` relies on types that are
-    already validated.
-
-    Domain Errors: None. `ranks_query_matches_first_and_respects_budget` is infallible and returns
-    no `Result`.
-
-    Parameters: None. `ranks_query_matches_first_and_respects_budget` takes no arguments.
-
-    Returns: None. `ranks_query_matches_first_and_respects_budget` returns unit and reports its
-    outcome through its side effects.
-
-    Generics: None. No generic parameters.
-    Lifetimes: None. No explicit lifetimes; elision covers every borrow.
-
-    Created_on: 19th-Dec-2026
-    Created_by: Rusty
-    Updated_on: N/A
-    Updated_by: N/A
-    Reviewed_by: Tyler (Senior Domain Architect)
-    Review_date: 19th-Dec-2026
-    Domain_expert: Sonny (Domain Expert)
-    Related_tickets: N/A
-    */
     #[test]
     fn ranks_query_matches_first_and_respects_budget() {
         let pkg = LockedPackage {

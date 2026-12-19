@@ -25,8 +25,8 @@ wire form field by field, without losing information on a round trip.
 Validation Rules: None. `FailedFile` performs no validation of its own.
 
 Usage Context:
-- called by the indexer presentation layer when a request needs failed file
-- used in tests to exercise failed file without the full engine
+- called by the bridge `Engine` when a request needs failed file
+- not referenced directly by any test
 
 API Stability: `FailedFile` is public API of the indexer application crate; changing its signature
 is a breaking change for its callers within the workspace.
@@ -77,8 +77,8 @@ wire form field by field, without losing information on a round trip.
 Validation Rules: None. `IndexReport` performs no validation of its own.
 
 Usage Context:
-- called by the indexer presentation layer when a request needs index report
-- used in tests to exercise index report without the full engine
+- called by the bridge `Engine` when a request needs index report
+- not referenced directly by any test
 
 API Stability: `IndexReport` is public API of the indexer application crate; changing its signature
 is a breaking change for its callers within the workspace.
@@ -134,8 +134,8 @@ impl IndexReport {
     memory and compare the result directly.
 
     Usage Context:
-    - called by the indexer presentation layer when a request needs to json
-    - used in tests to exercise to json without the full engine
+    - called by the bridge `Engine` when a request needs to json
+    - not referenced directly by any test
 
     Visibility: `IndexReport::to_json` is public API of the indexer application crate; changing its
     signature is a breaking change for its callers within the workspace.
